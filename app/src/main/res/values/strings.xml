@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ContextBridge</string>
+    <string name="service_description">ContextBridge reads the text of the chat on screen only when you tap Capture on its floating button. Nothing is read in the background, and nothing leaves your phone unless you send it to your own AI provider.</string>
+</resources>

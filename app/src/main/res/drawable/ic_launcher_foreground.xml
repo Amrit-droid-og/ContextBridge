@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Two chat bubbles (one AI, another AI) joined by a bridge arrow. Keep within the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- left bubble -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M34,44h16a7,7 0,0 1,7 7v8a7,7 0,0 1,-7 7h-10l-8,7v-7h-2a7,7 0,0 1,-7 -7v-8a7,7 0,0 1,7 -7z" />
+    <path android:strokeColor="#FF4338CA" android:strokeWidth="3" android:strokeLineCap="round"
+        android:pathData="M34,52h16M34,58h10" />
+    <!-- right bubble -->
+    <path android:fillColor="#FF5EEAD4"
+        android:pathData="M58,50h16a7,7 0,0 1,7 7v8a7,7 0,0 1,-7 7h-2v6l-8,-6h-6a7,7 0,0 1,-7 -7v-8a7,7 0,0 1,7 -7z" />
+    <path android:strokeColor="#FF134E4A" android:strokeWidth="3" android:strokeLineCap="round"
+        android:pathData="M58,58h16M58,64h10" />
+    <!-- bridge arrow -->
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3.5" android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M36,39C40,27 68,27 73,41M67.5,37.5L73.5,42.5L76.5,35.5" />
+</vector>

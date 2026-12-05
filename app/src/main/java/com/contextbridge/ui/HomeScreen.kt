@@ -1,0 +1,111 @@
+package com.contextbridge.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.contextbridge.capture.CaptureService
+import com.contextbridge.capture.CaptureState
+import com.contextbridge.model.KnownApps
+import com.contextbridge.model.Transcript
+import com.contextbridge.model.TranscriptStore
+import java.text.DateFormat
+import java.util.Date
+
+@Composable
+fun HomeScreen(nav: Nav) {
+    val ctx = LocalContext.current
+    val status by CaptureState.status.collectAsState()
+    val captures by TranscriptStore.all.collectAsState()
+    val tick by UiSignals.resumeTick.collectAsState()
+    val enabled = remember(tick, status.serviceConnected) { status.serviceConnected || isServiceEnabled(ctx) }
+
+    Screen("ContextBridge", actions = {
+        IconButton(onClick = { nav.go("settings") }) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
+    }) { pad ->
+        LazyColumn(
+            Modifier.fillMaxSize().padding(pad),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                if (!enabled || !status.serviceConnected) {
+                    SectionCard("Finish setup", MaterialTheme.colorScheme.primaryContainer) {
+                        Text("Turn on ContextBridge in Accessibility to start capturing chats.")
+                        Button(onClick = { nav.go("guide") }) { Text("Open setup guide") }
+                    }
+                } else {
+                    SectionCard("Ready to capture", MaterialTheme.colorScheme.primaryContainer) {
+                        Text("Show the floating button, open a chat in Claude, ChatGPT, DeepSeek or another AI app, then tap " +
+                            "\"Capture chat\".")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (status.overlayVisible) {
+                                OutlinedButton(onClick = { CaptureService.instance?.hideOverlay() }) { Text("Hide button") }
+                            } else {
+                                Button(onClick = { CaptureService.instance?.showOverlay() }) { Text("Show capture button") }
+                            }
+                        }
+                        if (status.running) Text("Capturing... ${status.captured} blocks", style = MaterialTheme.typography.bodySmall)
+                        else if (status.message != "Idle" && status.message != "Service connected") {
+                            Text(status.message, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+            item {
+                Text("Your captures", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 8.dp))
+            }
+            if (captures.isEmpty()) item {
+                Text("Nothing captured yet. Captures are stored only on this phone.", style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            items(captures, key = { it.id }) { t -> CaptureCard(t) { nav.go("transcript/${t.id}") } }
+            item {
+                TextButton(onClick = { nav.go("privacy") }) { Text("Private by design: nothing leaves your phone unless you send it") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CaptureCard(t: Transcript, onClick: () -> Unit) {
+    val ctx = LocalContext.current
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(KnownApps.label(ctx, t.sourcePackage), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(t.messages.firstOrNull()?.text?.take(90)?.replace('\n', ' ').orEmpty(), maxLines = 2,
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "${t.messages.size} messages · ~${approxTokens(t.charCount)} · " +
+                    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(t.capturedAt)) +
+                    if (t.handoff != null) " · handoff ready" else "",
+                style = MaterialTheme.typography.labelMedium,
+            )
+        }
+    }
+}

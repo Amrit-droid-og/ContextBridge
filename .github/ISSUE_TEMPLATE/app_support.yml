@@ -1,0 +1,28 @@
+name: Support another AI app
+description: Ask for (or help add) support for a chat app
+labels: [app-support]
+body:
+  - type: input
+    id: app
+    attributes:
+      label: App name and package
+      placeholder: e.g. Perplexity (ai.perplexity.app.android)
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: What happens when you capture?
+      options:
+        - Nothing captured / "No readable text"
+        - Some messages missing or duplicated
+        - User/AI labels wrong
+        - Buttons or other UI text in the transcript
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: App version, Android version, and anything else. A `uiautomator dump` (see CONTRIBUTING.md) helps a lot. Remove private text.

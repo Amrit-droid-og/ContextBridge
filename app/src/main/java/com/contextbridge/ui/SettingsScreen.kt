@@ -1,0 +1,119 @@
+package com.contextbridge.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import com.contextbridge.BuildConfig
+import com.contextbridge.llm.HandoffGenerator
+import com.contextbridge.llm.ProviderType
+import com.contextbridge.model.TranscriptStore
+import com.contextbridge.settings.SettingsStore
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SettingsScreen(settings: SettingsStore, nav: Nav) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var provider by remember { mutableStateOf(settings.provider) }
+    var key by remember(provider) { mutableStateOf(settings.apiKey(provider)) }
+    var model by remember(provider) { mutableStateOf(settings.model(provider)) }
+    var showKey by remember { mutableStateOf(false) }
+    var testResult by remember(provider) { mutableStateOf<String?>(null) }
+    var testing by remember { mutableStateOf(false) }
+    var confirmWipe by remember { mutableStateOf(false) }
+
+    Screen("Settings", onBack = nav::back) { pad ->
+        Column(
+            Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            SectionCard("Your API key (optional)") {
+                Text("Only needed to write handoff prompts inside ContextBridge. Without a key, use \"Send to an AI app\".",
+                    style = MaterialTheme.typography.bodySmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ProviderType.entries.forEach { p ->
+                        FilterChip(selected = p == provider, onClick = { provider = p }, label = { Text(p.label) })
+                    }
+                }
+                Text(provider.note, style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = { openUrl(ctx, provider.keyUrl) }) { Text("Get a ${provider.label} key →") }
+                OutlinedTextField(
+                    value = key, onValueChange = { key = it; testResult = null }, label = { Text("API key") }, singleLine = true,
+                    visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = { TextButton(onClick = { showKey = !showKey }) { Text(if (showKey) "Hide" else "Show") } },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = model, onValueChange = { model = it; testResult = null }, label = { Text("Model") }, singleLine = true,
+                    supportingText = { Text("Default: ${provider.defaultModel}") }, modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { settings.save(provider, key, model); toast(ctx, "Saved") }) { Text("Save") }
+                    OutlinedButton(enabled = key.isNotBlank() && !testing, onClick = {
+                        testing = true; testResult = "Testing..."
+                        scope.launch {
+                            testResult = try {
+                                "✓ Works. Reply: " + HandoffGenerator.testKey(provider, key.trim(), model.trim().ifEmpty { provider.defaultModel })
+                            } catch (e: Exception) {
+                                "✗ ${e.message}"
+                            }
+                            testing = false
+                        }
+                    }) { Text("Test key") }
+                }
+                testResult?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                Text("Stored encrypted on this phone and sent only to ${provider.label}.", style = MaterialTheme.typography.bodySmall)
+            }
+            SectionCard("Help & privacy") {
+                TextButton(onClick = { nav.go("guide") }) { Text("Setup guide") }
+                TextButton(onClick = { nav.go("privacy") }) { Text("Privacy policy") }
+                TextButton(onClick = { openUrl(ctx, Links.ISSUES) }) { Text("Report a problem / request an app") }
+            }
+            SectionCard("Data") {
+                OutlinedButton(onClick = { confirmWipe = true }) { Text("Delete all captures") }
+            }
+            SectionCard("About") {
+                Text("ContextBridge ${BuildConfig.VERSION_NAME} · MIT license · no servers, no analytics.",
+                    style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = { openUrl(ctx, Links.REPO) }) { Text("Source code on GitHub") }
+            }
+        }
+    }
+
+    if (confirmWipe) AlertDialog(
+        onDismissRequest = { confirmWipe = false },
+        title = { Text("Delete all captures?") },
+        text = { Text("Every captured chat and generated prompt is removed from this phone.") },
+        confirmButton = {
+            TextButton(onClick = { confirmWipe = false; TranscriptStore.deleteAll(ctx); toast(ctx, "All captures deleted") }) { Text("Delete all") }
+        },
+        dismissButton = { TextButton(onClick = { confirmWipe = false }) { Text("Cancel") } },
+    )
+}
