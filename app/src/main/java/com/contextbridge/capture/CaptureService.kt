@@ -238,6 +238,14 @@ class CaptureService : AccessibilityService() {
 
     private fun idleText() = "Open a chat, then tap Capture. Reads: ${prefs.scopeSummary()}."
 
+    /**
+     * Steps the panel aside while ContextBridge's own screens are open (it would cover them), and
+     * brings it back afterwards. Unlike [hideOverlay], this keeps the user's choice to show it.
+     */
+    fun setAppInFront(inFront: Boolean) {
+        overlay?.visibility = if (inFront) View.GONE else View.VISIBLE
+    }
+
     /** Hides the panel at the user's request. */
     fun hideOverlay() {
         overlayWanted = false

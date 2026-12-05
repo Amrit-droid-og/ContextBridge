@@ -14,6 +14,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -110,11 +112,11 @@ fun HomeScreen(nav: Nav) {
                         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                         trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text("Clear") } },
                     )
-                    if (apps.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (apps.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = appFilter == null, onClick = { appFilter = null }, label = { Text("All") })
                         apps.forEach { pkg ->
                             FilterChip(selected = appFilter == pkg, onClick = { appFilter = if (appFilter == pkg) null else pkg },
-                                label = { Text(KnownApps.label(ctx, pkg)) })
+                                label = { Text(KnownApps.label(ctx, pkg), maxLines = 1) })
                         }
                     }
                 }

@@ -58,14 +58,15 @@ Tested 2026-12-05, same device. Chat had 10 turns, including replies 7,700 chara
 | UI chrome | Copy / Read aloud / Share / More actions icons and "Sources" chip: all clickable-only |
 | Profile | Default |
 
-### Known issue: ChatGPT skips
+### ChatGPT lays out long replies late
 
-Occasionally a short user message that sits directly above a very long reply is skipped. Logs show one scroll step moving 7,000-17,000 px (several messages) instead of one screen, landing on the start of an earlier message. Which message gets skipped varies with timing. Tried, none of which fixed it:
-1. Requiring the list to stay still for longer before reading.
-2. Finger-like swipe gestures (they moved exactly 70% of the screen elsewhere, but the same jump happened at the same place).
-3. Swipes without skip-ahead.
+ChatGPT shows a long reply with no height for a moment before filling it in. A fast scroll (the accessibility scroll action, or a quick swipe) passes straight over such a reply while it's still empty, then lands one or more messages further up. That looked like a scroll "jumping" over messages: logs showed one step moving 7,000-17,000 px instead of one screen. Which message was skipped varied with timing.
 
-Likely cause: ChatGPT's list re-lays out items above a tall reply when they are composed. Ideas and PRs welcome.
+What didn't help: waiting longer for the list to settle, quick swipes (280 ms for 70% of the screen), or quick swipes without skip-ahead.
+
+Fix (`AppProfile.slowSwipe`): near a message boundary, ContextBridge drags the list slowly (45% of its height over 1 s, then holds still so it doesn't fling), which gives the previous reply time to appear. Inside a tall reply that is already laid out, the fast scroll is still used. Results on a 10-message, 23k-character chat: 5 of 5 runs exact. Faster swipes (60% over 0.7 s) lost messages in 2 of 3 runs.
+
+The list also reports its total item count (`collectionInfo.rowCount`, 10 here), which can be used to check that nothing was skipped.
 
 ## DeepSeek (`com.deepseek.chat`)
 

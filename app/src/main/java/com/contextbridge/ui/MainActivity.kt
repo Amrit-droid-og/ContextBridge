@@ -55,6 +55,12 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         UiSignals.resumeTick.value++
+        CaptureService.instance?.setAppInFront(true)
+    }
+
+    override fun onPause() {
+        CaptureService.instance?.setAppInFront(false)
+        super.onPause()
     }
 
     private fun handleIntent(intent: Intent?) {
@@ -83,7 +89,10 @@ class Nav(private val stack: SnapshotStateList<String>) {
 @Composable
 fun App(settings: SettingsStore, openRequest: MutableStateFlow<Long?>) {
     val stack = rememberSaveable(saver = listSaver<SnapshotStateList<String>, String>({ it.toList() }, { it.toMutableStateList() })) {
-        mutableStateListOf(if (settings.onboarded) "home" else "guide")
+        // Opened from the floating panel's "Open result": start on that capture, without a home-screen flash.
+        val pending = openRequest.value
+        if (pending != null) { openRequest.value = null; mutableStateListOf("home", "transcript/$pending") }
+        else mutableStateListOf(if (settings.onboarded) "home" else "guide")
     }
     val nav = remember(stack) { Nav(stack) }
     val request by openRequest.collectAsState()

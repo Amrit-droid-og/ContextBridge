@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Effective: 5 December 2026 · applies to ContextBridge 0.2.0 and later_
+_Effective: 5 December 2026 · applies to ContextBridge 0.3.0 and later_
 
 ContextBridge is built so your conversations stay yours. **It has no servers, no accounts, no analytics, no ads and no tracking.**
 
@@ -33,12 +33,17 @@ Only what **you** send, to **who you choose**:
 
 Those providers' and apps' own privacy policies apply to what you send them. ContextBridge's developers never receive any of your data.
 
+## Pro license (GitHub version)
+
+If you activate ContextBridge Pro with a license key, the key and the product ID are sent once to Gumroad (the store that sold it) to check the purchase. Nothing else is sent, and nothing about your captures. The result is stored on your phone. The Google Play version includes Pro and needs no key.
+
 ## Permissions
 
 | Permission | Why |
 |---|---|
-| Accessibility service | Read the text of the chat you choose to capture, and scroll it |
-| Internet | Only for API requests you start (BYOK) |
+| Accessibility service | Read the text of the chat you choose to capture, and scroll it (including with swipe gestures) |
+| Internet | Only for API requests you start (BYOK) and a Pro license check |
+| Vibrate | A short buzz when a capture finishes (can be turned off) |
 
 ## Logs
 

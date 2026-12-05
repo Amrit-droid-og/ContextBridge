@@ -6,6 +6,14 @@
     <!-- Short buzz when a capture finishes (can be turned off in Settings). -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Lets the app show chat apps by name (e.g. "Brave" instead of a package name). Launchable apps only. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

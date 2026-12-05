@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.0 (2026-12-05)
+
+### Fixed
+- **ChatGPT no longer skips messages.** ChatGPT lays out long replies late; ContextBridge now swipes slowly near message boundaries there (5 of 5 test runs exact).
+
+### Added
+- **Stop and keep** during a capture, and **Resume capture** to read further back into the same capture.
+- **Capture limits:** whole chat, last 10/20/50/100 messages, or back to a keyword.
+- Jump to the newest message before capturing; keep the screen on while capturing; vibrate when done; optionally open the result automatically.
+- Quick Settings tile and app-icon shortcuts ("Show capture button", "Last capture"). The floating panel remembers its position.
+- Search and per-app filters for captures, search inside a capture, rename captures.
+- Long-press a message to copy it or remove it before handing off.
+- Capture stats (words, tokens, time taken) and a note when a capture is partial.
+- New handoff prompts are copied automatically; character count on the prompt screen.
+- Light / dark / system theme setting.
+- **ContextBridge Pro** (one-time): handoff styles, custom instructions, export all captures. Google Play build includes it.
+- Optional tip link, and a clear explanation shown before turning on Accessibility.
+
 ## 0.2.0 (2026-12-05)
 
 First public release.

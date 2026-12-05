@@ -18,7 +18,9 @@ Copy-paste material for getting ContextBridge in front of people. Edit freely.
 
 ## The demo (most important asset)
 
-A 15-25 s vertical screen recording beats any text. Shot list:
+**Ready to use:** [`docs/assets/demo.mp4`](assets/demo.mp4) (1080x1920, 43 s, captioned, ends with the repo link) and [`docs/assets/demo.gif`](assets/demo.gif) for places that only take images. Upload the MP4 natively to X, Reddit, LinkedIn, Instagram Reels and TikTok rather than linking it.
+
+To record a new one, this was the shot list:
 1. (2 s) A long Claude chat showing "conversation limit" or a huge scroll bar. Caption: *"2 hours of context… and the chat is full."*
 2. (4 s) Tap **Capture chat** on the floating button. The chat flies up to the top. Caption: *"One tap."*
 3. (3 s) The transcript appears in ContextBridge with User/AI bubbles.

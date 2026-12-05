@@ -16,6 +16,11 @@
   On-device · No servers · No account · Free, or bring your own key · Open source
 </p>
 
+<p align="center">
+  <img src="docs/assets/demo.gif" width="300" alt="Demo: capture a Claude chat, ChatGPT writes the handoff prompt, a new chat continues where it left off">
+  <br><sub>A Claude chat captured in 5 s, turned into a handoff prompt, and continued in a new chat. <a href="docs/assets/demo.mp4">Full-quality video</a></sub>
+</p>
+
 ---
 
 ## The problem
@@ -67,7 +72,7 @@ Then follow the in-app setup guide, or:
 |---|---|---|
 | **Claude** (`com.anthropic.claude`) | ✅ Tested | Exact, about 4 s for an 8-turn chat |
 | **DeepSeek** (`com.deepseek.chat`) | ✅ Tested | All 14 messages with correct roles on a 45k-character, 70-screen chat. About 2% of the text can be lost at table or list edges |
-| **ChatGPT** (`com.openai.chatgpt`) | ⚠️ Works, see known issues | May skip a short message that sits right above a very long reply |
+| **ChatGPT** (`com.openai.chatgpt`) | ✅ Tested | Exact in 5 of 5 runs on a 10-message, 23k-character chat. Slower than other apps (about 40 s for that chat), see [why](docs/FINDINGS.md#chatgpt-lays-out-long-replies-late) |
 | Gemini, Copilot, Perplexity, Le Chat, Grok... | 🤞 Probably | Most chat apps work with the default reader. If one doesn't, [request it](../../issues/new?template=app_support.yml) or add a profile in about 10 lines ([guide](CONTRIBUTING.md#add-support-for-a-new-ai-app)) |
 
 Tested on a Realme RMX5110 (Android 17). Reports from other devices are very welcome.
@@ -80,7 +85,13 @@ Tested on a Realme RMX5110 (Android 17). Reports from other devices are very wel
 - 📚 **Capture history** with Markdown export, copy raw, and per-capture delete.
 - 🚀 **Open in...** Claude / ChatGPT / Gemini / DeepSeek with one tap.
 - 🧭 **Interactive setup guide** that checks each step live.
-- 🌗 Material 3 with light and dark themes.
+- ⏯️ **Stop and keep / Resume:** stop a capture at any point and keep what was read; resume later to read further back.
+- 🎯 **Capture limits:** the whole chat, only the last 10/20/50/100 messages, or back to a keyword.
+- ⚡ **Quick access:** Quick Settings tile and app-icon shortcuts for the capture button; it remembers where you put it.
+- 🔍 **Find things fast:** search and filter captures, search inside a capture, rename captures.
+- ✂️ **Edit before handing off:** long-press a message to copy it or remove it.
+- 🧘 **Hands-off capture:** jumps to the newest message, keeps the screen on, buzzes when done, can open the result automatically.
+- 🌗 Material 3 with light, dark or system theme.
 - 🔒 **Private by design**: see below.
 
 ## Privacy
@@ -116,10 +127,9 @@ flowchart LR
 
 ## Known issues
 
-- **ChatGPT:** occasionally a short message right above a very long reply is skipped. ChatGPT's own list re-lays itself out as that message comes on screen. Three fixes were tried, details in [FINDINGS](docs/FINDINGS.md#known-issue-chatgpt-skips). Help wanted!
 - **DeepSeek:** cells of a table or list that sits exactly at a screen edge can be dropped (about 2% of the text in a 45k-character test).
 - Pasted-text attachments in Claude show as a chip and are not captured.
-- Keep the screen on and the chat open while capturing. Long chats take about 0.5 s per screen.
+- Keep the chat open while capturing. Long chats take about 0.5 s per screen (ChatGPT about 1.3 s, because it has to be scrolled slowly).
 
 ## FAQ
 
@@ -133,6 +143,13 @@ flowchart LR
 
 **Does it work offline?** Capture, history and export do. Writing the handoff prompt needs the AI you choose.
 
+## Pro and support
+
+Capturing chats and writing handoff prompts are free, with no ads.
+
+- **ContextBridge Pro** (one-time): handoff styles (Concise, Detailed, Code-focused), custom instructions for every prompt, and export all captures. In the GitHub version, buy a license key and enter it under Settings → ContextBridge Pro. It's checked once with Gumroad. The Google Play version includes Pro.
+- **Tip jar:** if ContextBridge saves you time, Settings → Support development.
+
 ## Contribute
 
 The most valuable contribution is **support for another AI app**. It's usually a few lines in `AppProfile.kt` plus a note in `docs/FINDINGS.md`. See [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -145,7 +162,8 @@ Requires JDK 17 and the Android SDK (platform 34).
 
 ```sh
 git clone https://github.com/Amrit-droid-og/ContextBridge.git && cd ContextBridge
-./gradlew assembleDebug        # app/build/outputs/apk/github/debug/app-github-debug.apk
+./gradlew assembleGithubDebug  # app/build/outputs/apk/github/debug/app-github-debug.apk
+./gradlew bundlePlayRelease    # Google Play build (Pro included)
 ```
 
 Release builds are signed when a `keystore.properties` file exists (see `app/build.gradle.kts`). It is git-ignored.
@@ -183,6 +201,7 @@ Note: `uiautomator dump` briefly suspends other accessibility services on some d
 | `capture/NodeReader.kt` | Finds the chat list, reads rows and paragraphs, filters chrome |
 | `capture/Stitcher.kt` | Merges overlapping screens (sequence-based dedupe) |
 | `capture/RoleStrategy.kt` · `AppProfile.kt` | Who said what · per-app tweaks |
+| `pro/Pro.kt` | One-time Pro unlock (Gumroad key in the GitHub build, included in the Play build) |
 | `llm/` | `LlmProvider` + 4 providers (retry/backoff), map-reduce `Summarizer`, background generator |
 | `handoff/AppHandoff.kt` | No-key handoff via AI apps, Markdown export, "Open in" |
 | `ui/` | Compose screens: guide, home, transcript, handoff, settings, privacy |
