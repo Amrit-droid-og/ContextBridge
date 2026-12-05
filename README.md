@@ -18,7 +18,7 @@
 
 <p align="center">
   <img src="docs/assets/demo.gif" width="300" alt="Demo: capture a Claude chat, ChatGPT writes the handoff prompt, a new chat continues where it left off">
-  <br><sub>A Claude chat captured in 5 s, turned into a handoff prompt, and continued in a new chat. <a href="docs/assets/demo.mp4">Full-quality video</a></sub>
+  <br><sub>A Claude chat captured in 5 s, turned into a handoff prompt, and continued in a new chat. <a href="docs/assets/demo.mp4">Full video (1080p, 60 fps)</a></sub>
 </p>
 
 ---
@@ -27,9 +27,9 @@
 
 You've spent two hours with an AI. It knows your project, your decisions, your code and how you like answers. Then:
 
-- 🚫 **"You've reached the conversation limit."**
-- 🐢 It gets slow, forgetful, or starts contradicting itself.
-- 🔀 You want a second opinion from a different AI, or one with a bigger context window.
+- **"You've reached the conversation limit."**
+- It gets slow, forgetful, or starts contradicting itself.
+- You want a second opinion from a different AI, or one with a bigger context window.
 
 Starting over means re-explaining everything. Copy-pasting a long mobile chat by hand is painful.
 
@@ -56,7 +56,7 @@ Starting over means re-explaining everything. Copy-pasting a long mobile chat by
 
 ## Download
 
-👉 **[Get the latest APK from Releases](https://github.com/Amrit-droid-og/ContextBridge/releases/latest)** (about 1.5 MB, Android 8.0+).
+**[Get the latest APK from Releases](https://github.com/Amrit-droid-og/ContextBridge/releases/latest)** (about 1.5 MB, Android 8.0+).
 
 Then follow the in-app setup guide, or:
 
@@ -70,29 +70,29 @@ Then follow the in-app setup guide, or:
 
 | App | Status | Notes |
 |---|---|---|
-| **Claude** (`com.anthropic.claude`) | ✅ Tested | Exact, about 4 s for an 8-turn chat |
-| **DeepSeek** (`com.deepseek.chat`) | ✅ Tested | All 14 messages with correct roles on a 45k-character, 70-screen chat. About 2% of the text can be lost at table or list edges |
-| **ChatGPT** (`com.openai.chatgpt`) | ✅ Tested | Exact in 5 of 5 runs on a 10-message, 23k-character chat. Slower than other apps (about 40 s for that chat), see [why](docs/FINDINGS.md#chatgpt-lays-out-long-replies-late) |
-| Gemini, Copilot, Perplexity, Le Chat, Grok... | 🤞 Probably | Most chat apps work with the default reader. If one doesn't, [request it](../../issues/new?template=app_support.yml) or add a profile in about 10 lines ([guide](CONTRIBUTING.md#add-support-for-a-new-ai-app)) |
+| **Claude** (`com.anthropic.claude`) | Tested | Exact, about 4 s for an 8-turn chat |
+| **DeepSeek** (`com.deepseek.chat`) | Tested | All 14 messages with correct roles on a 45k-character, 70-screen chat. About 2% of the text can be lost at table or list edges |
+| **ChatGPT** (`com.openai.chatgpt`) | Tested | Exact in 5 of 5 runs on a 10-message, 23k-character chat. Slower than other apps (about 40 s for that chat), see [why](docs/FINDINGS.md#chatgpt-lays-out-long-replies-late) |
+| Gemini, Copilot, Perplexity, Le Chat, Grok... | Likely | Most chat apps work with the default reader. If one doesn't, [request it](../../issues/new?template=app_support.yml) or add a profile in about 10 lines ([guide](CONTRIBUTING.md#add-support-for-a-new-ai-app)) |
 
 Tested on a Realme RMX5110 (Android 17). Reports from other devices are very welcome.
 
 ## Features
 
-- 🧲 **One-tap capture** from a draggable floating button. Auto-scrolls, dedupes overlapping screens, keeps the order, and labels who said what.
-- 🧠 **Handoff prompt in 6 sections**: goal, decisions, current state, next steps, verbatim details, your style. Long chats are summarized in chunks and then merged.
-- 🔑 **Two ways to generate**: no-key (via an AI app you're signed into) or BYOK (Gemini · OpenAI · Anthropic · OpenRouter) with a **Test key** button and "get a key" links.
-- 📚 **Capture history** with Markdown export, copy raw, and per-capture delete.
-- 🚀 **Open in...** Claude / ChatGPT / Gemini / DeepSeek with one tap.
-- 🧭 **Interactive setup guide** that checks each step live.
-- ⏯️ **Stop and keep / Resume:** stop a capture at any point and keep what was read; resume later to read further back.
-- 🎯 **Capture limits:** the whole chat, only the last 10/20/50/100 messages, or back to a keyword.
-- ⚡ **Quick access:** Quick Settings tile and app-icon shortcuts for the capture button; it remembers where you put it.
-- 🔍 **Find things fast:** search and filter captures, search inside a capture, rename captures.
-- ✂️ **Edit before handing off:** long-press a message to copy it or remove it.
-- 🧘 **Hands-off capture:** jumps to the newest message, keeps the screen on, buzzes when done, can open the result automatically.
-- 🌗 Material 3 with light, dark or system theme.
-- 🔒 **Private by design**: see below.
+- **One-tap capture** from a draggable floating button. Auto-scrolls, dedupes overlapping screens, keeps the order, and labels who said what.
+- **Handoff prompt in 6 sections**: goal, decisions, current state, next steps, verbatim details, your style. Long chats are summarized in chunks and then merged.
+- **Two ways to generate**: no-key (via an AI app you're signed into) or BYOK (Gemini · OpenAI · Anthropic · OpenRouter) with a **Test key** button and "get a key" links.
+- **Capture history** with Markdown export, copy raw, and per-capture delete.
+- **Open in...** Claude / ChatGPT / Gemini / DeepSeek with one tap.
+- **Interactive setup guide** that checks each step live.
+- **Stop and keep / Resume:** stop a capture at any point and keep what was read; resume later to read further back.
+- **Capture limits:** the whole chat, only the last 10/20/50/100 messages, or back to a keyword.
+- **Quick access:** Quick Settings tile and app-icon shortcuts for the capture button; it remembers where you put it.
+- **Find things fast:** search and filter captures, search inside a capture, rename captures.
+- **Edit before handing off:** long-press a message to copy it or remove it.
+- **Hands-off capture:** jumps to the newest message, keeps the screen on, buzzes when done, can open the result automatically.
+- Material 3 with light, dark or system theme.
+- **Private by design**: see below.
 
 ## Privacy
 
@@ -154,7 +154,7 @@ Capturing chats and writing handoff prompts are free, with no ads.
 
 The most valuable contribution is **support for another AI app**. It's usually a few lines in `AppProfile.kt` plus a note in `docs/FINDINGS.md`. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Bugs and ideas: [open an issue](../../issues). If ContextBridge saved you from retyping a conversation, **⭐ star the repo**. It's what helps other people find it.
+Bugs and ideas: [open an issue](../../issues). If ContextBridge saved you from retyping a conversation, **star the repo**. It's what helps other people find it.
 
 ## Build from source
 
