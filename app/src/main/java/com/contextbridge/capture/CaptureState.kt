@@ -12,6 +12,9 @@ data class CaptureConfig(
     val staleRetryMs: Long = 200,      // pause before re-reading a screen that has not updated yet
     val maxSkipScreens: Int = 20,      // max screens scrolled in one go past already-read text
     val skipDelayMs: Long = 30,        // pause between those quick scrolls
+    val swipeFraction: Float = 0.45f,  // slow swipe: share of the list height moved per swipe
+    val swipeMs: Long = 1000,          // slow swipe: duration of the drag
+    val swipeHoldMs: Long = 250,       // slow swipe: finger held still at the end, so the list does not fling
     val maxScrolls: Int = 400,         // hard cap on scroll steps
     val maxItems: Int = 3000,          // hard cap on captured items
 )

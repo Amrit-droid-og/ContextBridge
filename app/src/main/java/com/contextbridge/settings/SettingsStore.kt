@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.contextbridge.llm.HandoffStyle
 import com.contextbridge.llm.ProviderType
 
 /** Settings, including the API keys, stored with EncryptedSharedPreferences (Keystore-backed). */
@@ -33,6 +34,33 @@ class SettingsStore(context: Context) {
     var onboarded: Boolean
         get() = prefs.getBoolean("onboarded", false)
         set(v) = prefs.edit().putBoolean("onboarded", v).apply()
+
+    /** Shown once before Accessibility is turned on (Google Play "prominent disclosure"). */
+    var disclosureAccepted: Boolean
+        get() = prefs.getBoolean("disclosure_accepted", false)
+        set(v) = prefs.edit().putBoolean("disclosure_accepted", v).apply()
+
+    var handoffStyle: HandoffStyle
+        get() = runCatching { HandoffStyle.valueOf(prefs.getString("handoff_style", null)!!) }.getOrDefault(HandoffStyle.BALANCED)
+        set(v) = prefs.edit().putString("handoff_style", v.name).apply()
+
+    var customStyle: String
+        get() = prefs.getString("custom_style", "").orEmpty()
+        set(v) = prefs.edit().putString("custom_style", v.trim()).apply()
+
+    var proKey: String
+        get() = prefs.getString("pro_key", "").orEmpty()
+        set(v) = prefs.edit().putString("pro_key", v).apply()
+
+    var proUnlocked: Boolean
+        get() = prefs.getBoolean("pro_unlocked", false)
+        set(v) = prefs.edit().putBoolean("pro_unlocked", v).apply()
+
+    /** Extra instruction for the handoff prompt, from the chosen style (Pro styles fall back when locked). */
+    fun styleInstruction(proUnlocked: Boolean): String {
+        val s = handoffStyle.takeIf { !it.pro || proUnlocked } ?: HandoffStyle.BALANCED
+        return if (s == HandoffStyle.CUSTOM) customStyle else s.instruction
+    }
 
     // Key and model are stored per provider so switching providers keeps each one's values.
     fun apiKey(p: ProviderType): String = prefs.getString("key_${p.name}", "").orEmpty()

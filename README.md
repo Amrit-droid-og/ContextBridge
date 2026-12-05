@@ -145,7 +145,7 @@ Requires JDK 17 and the Android SDK (platform 34).
 
 ```sh
 git clone https://github.com/Amrit-droid-og/ContextBridge.git && cd ContextBridge
-./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleDebug        # app/build/outputs/apk/github/debug/app-github-debug.apk
 ```
 
 Release builds are signed when a `keystore.properties` file exists (see `app/build.gradle.kts`). It is git-ignored.
@@ -154,7 +154,7 @@ Release builds are signed when a `keystore.properties` file exists (see `app/bui
 <summary><b>adb developer workflow</b></summary>
 
 ```sh
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/github/debug/app-github-debug.apk
 adb logcat -s CtxBridge                                   # capture logs
 
 # Enable the service (keep existing ones: read first, join with ':', and quote the value).

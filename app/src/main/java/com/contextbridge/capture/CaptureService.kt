@@ -1,6 +1,10 @@
 package com.contextbridge.capture
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -21,7 +25,13 @@ import android.graphics.drawable.GradientDrawable
 import android.view.MotionEvent
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import com.contextbridge.BuildConfig
+import com.contextbridge.settings.AppPrefs
+import com.contextbridge.settings.CaptureScope
 import com.contextbridge.model.KnownApps
 import com.contextbridge.model.Message
 import com.contextbridge.model.Transcript
@@ -51,7 +61,9 @@ class CaptureService : AccessibilityService() {
         private const val DEBUG_PROBE = "com.contextbridge.debug.PROBE"
         private const val DEBUG_CAPTURE = "com.contextbridge.debug.CAPTURE"
         private const val DEBUG_CANCEL = "com.contextbridge.debug.CANCEL"
+        private const val DEBUG_RESUME = "com.contextbridge.debug.RESUME"
         private const val BRAND = 0xFF6366F1.toInt()
+        private const val JUMP_BURST = 5
 
         /** Set while the service is connected; the app uses it to show the overlay. */
         @Volatile
@@ -73,9 +85,18 @@ class CaptureService : AccessibilityService() {
     private lateinit var statusText: TextView
     private lateinit var probeBtn: TextView
     private lateinit var captureBtn: TextView
-    private lateinit var cancelBtn: TextView
+    private lateinit var stopBtn: TextView
+    private lateinit var resumeBtn: TextView
     private lateinit var openBtn: TextView
+    private var overlayParams: WindowManager.LayoutParams? = null
+    private val prefs by lazy { AppPrefs(this) }
+
+    // Last capture, kept so a stopped capture can be resumed.
     private var lastSavedId = 0L
+    private var lastStitcher: Stitcher? = null
+    private var lastPkg: String? = null
+    private var lastDurationMs = 0L
+    private var canResume = false
 
     /** Debug builds only: lets developers drive a capture over adb (see README). */
     private val debugReceiver = object : BroadcastReceiver() {
@@ -84,7 +105,14 @@ class CaptureService : AccessibilityService() {
             when (intent.action) {
                 DEBUG_SHOW -> showOverlay()
                 DEBUG_PROBE -> probe()
-                DEBUG_CAPTURE -> startCapture()
+                DEBUG_CAPTURE -> {
+                    // Optional extras for testing limits: --es scope LAST_N --ei n 4 / --es scope KEYWORD --es keyword x
+                    intent.getStringExtra("scope")?.let { prefs.scope = CaptureScope.valueOf(it) }
+                    if (intent.hasExtra("n")) prefs.lastN = intent.getIntExtra("n", 20)
+                    intent.getStringExtra("keyword")?.let { prefs.keyword = it }
+                    startCapture()
+                }
+                DEBUG_RESUME -> startCapture(resume = true)
                 DEBUG_CANCEL -> cancelCapture()
             }
         }
@@ -95,7 +123,7 @@ class CaptureService : AccessibilityService() {
         Log.i(TAG, "Service connected")
         if (overlayWanted) showOverlay() // the system re-bound us; restore the panel
         if (BuildConfig.DEBUG) {
-            val filter = IntentFilter().apply { listOf(DEBUG_SHOW, DEBUG_PROBE, DEBUG_CAPTURE, DEBUG_CANCEL).forEach(::addAction) }
+            val filter = IntentFilter().apply { listOf(DEBUG_SHOW, DEBUG_PROBE, DEBUG_CAPTURE, DEBUG_CANCEL, DEBUG_RESUME).forEach(::addAction) }
             ContextCompat.registerReceiver(this, debugReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
         }
         CaptureState.update { it.copy(serviceConnected = true, message = "Service connected") }
@@ -136,20 +164,28 @@ class CaptureService : AccessibilityService() {
             .apply { topMargin = dp(8) }
     }
 
+    private val wm get() = getSystemService(WINDOW_SERVICE) as WindowManager
+
+    fun toggleOverlay() = if (overlay != null) hideOverlay() else showOverlay()
+
     /**
      * Shows the floating control panel (TYPE_ACCESSIBILITY_OVERLAY: no extra permission).
-     * Drag it by its title row.
+     * Drag it by its title row; it remembers where you left it.
      */
     fun showOverlay() {
         if (overlay != null) return
-        val wm = getSystemService(WINDOW_SERVICE) as WindowManager
         val lp = WindowManager.LayoutParams(
             dp(196),
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT,
-        ).apply { gravity = Gravity.TOP or Gravity.END; x = dp(8); y = dp(120) }
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = prefs.overlayX.takeIf { it >= 0 } ?: dp(8)
+            y = prefs.overlayY.takeIf { it >= 0 } ?: dp(120)
+        }
+        overlayParams = lp
 
         val title = TextView(this).apply {
             text = "ContextBridge  ✕"
@@ -158,21 +194,19 @@ class CaptureService : AccessibilityService() {
             setTypeface(typeface, Typeface.BOLD)
             setPadding(0, 0, 0, dp(2))
         }
-        statusText = TextView(this).apply {
-            setTextColor(0xCCFFFFFF.toInt()); textSize = 12f
-            text = "Open a chat, scroll to the latest message, then tap Capture."
-        }
+        statusText = TextView(this).apply { setTextColor(0xCCFFFFFF.toInt()); textSize = 12f }
         captureBtn = pill("Capture chat", BRAND, Color.WHITE) { startCapture() }
         probeBtn = pill("Check this screen", 0x33FFFFFF, Color.WHITE) { probe() }
-        cancelBtn = pill("Cancel", 0xFFDC2626.toInt(), Color.WHITE) { cancelCapture() }.apply { visibility = View.GONE }
-        openBtn = pill("Open result", Color.WHITE, BRAND) { openApp() }.apply { visibility = View.GONE }
+        stopBtn = pill("Stop and keep", 0xFFDC2626.toInt(), Color.WHITE) { stopCapture() }
+        resumeBtn = pill("Resume capture", 0x33FFFFFF, Color.WHITE) { startCapture(resume = true) }
+        openBtn = pill("Open result", Color.WHITE, BRAND) { openApp() }
 
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(12), dp(14), dp(14))
             background = GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(0xF01E1B4B.toInt()) }
             elevation = dp(8).toFloat()
-            listOf(title, statusText, captureBtn, probeBtn, cancelBtn, openBtn).forEach(::addView)
+            listOf(title, statusText, captureBtn, resumeBtn, probeBtn, stopBtn, openBtn).forEach(::addView)
         }
         // Tap the title to hide; drag it to move the panel.
         title.setOnTouchListener(object : View.OnTouchListener {
@@ -184,12 +218,12 @@ class CaptureService : AccessibilityService() {
                         val dx = e.rawX - startX; val dy = e.rawY - startY
                         if (moved || dx * dx + dy * dy > dp(6) * dp(6)) {
                             moved = true
-                            lp.x = lpX - dx.toInt() // gravity END: x grows leftward
-                            lp.y = lpY + dy.toInt()
+                            lp.x = (lpX - dx.toInt()).coerceAtLeast(0) // gravity END: x grows leftward
+                            lp.y = (lpY + dy.toInt()).coerceAtLeast(0)
                             runCatching { wm.updateViewLayout(panel, lp) }
                         }
                     }
-                    MotionEvent.ACTION_UP -> if (!moved) hideOverlay()
+                    MotionEvent.ACTION_UP -> if (moved) { prefs.overlayX = lp.x; prefs.overlayY = lp.y } else hideOverlay()
                 }
                 return true
             }
@@ -197,9 +231,12 @@ class CaptureService : AccessibilityService() {
         wm.addView(panel, lp)
         overlay = panel
         overlayWanted = true
+        setOverlay(if (job?.isActive == true) "Capturing..." else idleText(), running = job?.isActive == true, done = lastSavedId != 0L)
         CaptureState.update { it.copy(overlayVisible = true) }
         Log.d(TAG, "Overlay shown")
     }
+
+    private fun idleText() = "Open a chat, then tap Capture. Reads: ${prefs.scopeSummary()}."
 
     /** Hides the panel at the user's request. */
     fun hideOverlay() {
@@ -208,7 +245,7 @@ class CaptureService : AccessibilityService() {
     }
 
     private fun removeOverlay() {
-        overlay?.let { runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(it) } }
+        overlay?.let { runCatching { wm.removeView(it) } }
         overlay = null
         CaptureState.update { it.copy(overlayVisible = false) }
     }
@@ -218,8 +255,25 @@ class CaptureService : AccessibilityService() {
         statusText.text = status
         probeBtn.visibility = if (running) View.GONE else View.VISIBLE
         captureBtn.visibility = if (running) View.GONE else View.VISIBLE
-        cancelBtn.visibility = if (running) View.VISIBLE else View.GONE
-        openBtn.visibility = if (done) View.VISIBLE else View.GONE
+        stopBtn.visibility = if (running) View.VISIBLE else View.GONE
+        resumeBtn.visibility = if (!running && canResume) View.VISIBLE else View.GONE
+        openBtn.visibility = if (done && !running) View.VISIBLE else View.GONE
+    }
+
+    /** Keeps the screen on while a capture runs (a screen timeout would stop it). */
+    private fun setKeepScreenOn(on: Boolean) {
+        val panel = overlay ?: return
+        val lp = overlayParams ?: return
+        lp.flags = if (on) lp.flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+            else lp.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON.inv()
+        runCatching { wm.updateViewLayout(panel, lp) }
+    }
+
+    private fun buzz() {
+        if (!prefs.vibrate) return
+        val v = if (Build.VERSION.SDK_INT >= 31) getSystemService(VibratorManager::class.java)?.defaultVibrator
+            else @Suppress("DEPRECATION") getSystemService(Vibrator::class.java)
+        runCatching { v?.vibrate(VibrationEffect.createOneShot(60, VibrationEffect.DEFAULT_AMPLITUDE)) }
     }
 
     /** Opens the app on the newest capture. */
@@ -254,29 +308,48 @@ class CaptureService : AccessibilityService() {
             else -> "$name: ready. Tap Capture chat."
         }
         CaptureState.update { it.copy(targetPackage = pkg, scrollableFound = found, message = msg) }
-        setOverlay(msg, running = false)
+        setOverlay(msg, running = false, done = lastSavedId != 0L)
     }
 
-    private fun startCapture() {
+    /** [resume] continues the last stopped capture upward and updates the same saved capture. */
+    private fun startCapture(resume: Boolean = false) {
         if (job?.isActive == true) return
-        job = scope.launch { runCapture() }
+        job = scope.launch { runCapture(resume && canResume) }
     }
 
-    private fun cancelCapture() {
+    /** Stops the running capture; everything read so far is saved and can be resumed. */
+    private fun stopCapture() {
         if (job?.isActive == true) {
-            Log.i(TAG, "Capture cancelled by user")
+            Log.i(TAG, "Capture stopped by user")
             job?.cancel()
         }
     }
 
-    private suspend fun runCapture() {
-        val stitcher = Stitcher()
-        var pkg: String? = null
+    private fun cancelCapture() = stopCapture()
+
+    /** Capture limit chosen in the app; resumed captures have none. */
+    private data class Limit(val lastN: Int? = null, val keyword: String? = null)
+
+    private fun currentLimit(): Limit = when (prefs.scope) {
+        CaptureScope.ALL -> Limit()
+        CaptureScope.LAST_N -> Limit(lastN = prefs.lastN.coerceAtLeast(1))
+        CaptureScope.KEYWORD -> Limit(keyword = prefs.keyword.trim().takeIf { it.isNotEmpty() })
+    }
+
+    private suspend fun runCapture(resume: Boolean) {
+        val stitcher = if (resume) lastStitcher ?: Stitcher() else Stitcher()
+        val limit = if (resume) Limit() else currentLimit()
+        val started = System.currentTimeMillis()
+        var pkg: String? = if (resume) lastPkg else null
         var result = "Done"
-        Log.i(TAG, "Capture started")
-        CaptureState.update { it.copy(running = true, captured = 0, message = "Capturing...") }
+        var stoppedEarly = false
+        var save = true
+        Log.i(TAG, if (resume) "Capture resumed" else "Capture started (${prefs.scopeSummary()})")
+        CaptureState.update { it.copy(running = true, captured = stitcher.size, message = "Capturing...") }
         setOverlay("Capturing... keep this screen open.", running = true)
+        setKeepScreenOn(true)
         try {
+            if (!resume && prefs.jumpToNewest) jumpToNewest()
             var scrolls = 0
             var lastLayout: List<String>? = null
             var retried = false
@@ -288,7 +361,9 @@ class CaptureService : AccessibilityService() {
                 if (scroll?.refresh() != true) {
                     val root = targetRoot()
                     if (root == null) { result = "No target app window"; break }
-                    pkg = root.packageName?.toString()
+                    val found = root.packageName?.toString()
+                    if (resume && found != lastPkg) { result = "Open the same chat to resume"; save = false; break }
+                    pkg = found
                     profile = AppProfile.forPackage(pkg)
                     scroll = NodeReader.findScrollable(root)
                 }
@@ -301,6 +376,7 @@ class CaptureService : AccessibilityService() {
                 if (scrolls == 0) {
                     CaptureState.update { it.copy(targetPackage = pkg, scrollableFound = true) }
                     if (raw.isEmpty()) { result = "No readable text (secure window or custom-drawn UI?)"; break }
+                    if (BuildConfig.DEBUG) NodeReader.logListInfo(scroll)
                 }
 
                 // After a scroll the rows must have moved. If not, the screen has not updated yet:
@@ -321,46 +397,125 @@ class CaptureService : AccessibilityService() {
                 val added = stitcher.addOlderPage(page)
                 Log.d(TAG, "Page $scrolls: ${raw.size} rows, +$added new, total ${stitcher.size}")
                 CaptureState.update { it.copy(captured = stitcher.size) }
-                setOverlay("Reading... ${stitcher.size} blocks so far", running = true)
+                val secs = (System.currentTimeMillis() - started) / 1000
+                setOverlay("Reading... ${stitcher.size} blocks, ${secs}s", running = true)
+
+                // Capture limits: enough messages, or the keyword has been reached.
+                if (limit.lastN != null && messageRuns(stitcher.result()) > limit.lastN) {
+                    result = "Got the last ${limit.lastN} messages"; stoppedEarly = true; break
+                }
+                if (limit.keyword != null && keywordMessageComplete(stitcher.result(), limit.keyword)) {
+                    result = "Found \"${limit.keyword.take(20)}\""; stoppedEarly = true; break
+                }
                 if (stitcher.size >= config.maxItems || scrolls >= config.maxScrolls) {
-                    result = "Stopped at hard cap"; Log.w(TAG, result); break
+                    result = "Stopped at hard cap"; stoppedEarly = true; Log.w(TAG, result); break
                 }
 
                 // Speed-up: some apps (ChatGPT) expose a tall message's off-screen text. Everything
                 // between the topmost text read and the viewport is then already captured, so scroll
                 // past it several screens at once without reading (each scroll moves about one screen).
                 val covered = container.top - (raw.firstOrNull()?.textBounds?.top ?: container.top)
-                val steps = (covered / container.height().coerceAtLeast(1)).coerceIn(1, config.maxSkipScreens)
+                val screens = covered / container.height().coerceAtLeast(1)
                 val before = NodeReader.fingerprint(scroll)
                 var done = 0
-                while (done < steps && NodeReader.scrollUp(scroll)) {
-                    done++
-                    if (done < steps) delay(config.skipDelayMs)
+                if (profile.slowSwipe && screens < 1) {
+                    // Near a message boundary: swipe slowly so the previous message is laid out in time.
+                    if (swipeDown(container)) done = 1
+                    else if (NodeReader.scrollUp(scroll)) done = 1
+                    if (done == 1 && !NodeReader.canScrollUp(scroll) && NodeReader.fingerprint(scroll) == before) done = 0
+                } else {
+                    val steps = screens.coerceIn(1, config.maxSkipScreens)
+                    while (done < steps && NodeReader.scrollUp(scroll)) {
+                        done++
+                        if (done < steps) delay(config.skipDelayMs)
+                    }
                 }
                 if (done == 0) { Log.i(TAG, "Top reached: scroll action failed"); break }
-                if (steps > 1) Log.d(TAG, "Skipped $done screens of already-read text")
+                if (done > 1) Log.d(TAG, "Skipped $done screens of already-read text")
                 scrolls += done
                 awaitScrollSettled(scroll, before)
             }
         } catch (e: CancellationException) {
-            result = "Cancelled"
+            result = "Stopped"; stoppedEarly = true
         } catch (e: Exception) {
             Log.e(TAG, "Capture failed", e)
-            result = "Error: ${e.message}"
+            result = "Error: ${e.message}"; stoppedEarly = true
         } finally {
-            val count = saveTranscript(pkg, stitcher)
-            val msg = if (count > 0) "$result: $count messages captured." else "$result."
+            setKeepScreenOn(false)
+            val duration = System.currentTimeMillis() - started + (if (resume) lastDurationMs else 0)
+            val count = if (save) saveTranscript(pkg, stitcher, limit, stoppedEarly, resume, duration) else 0
+            if (save) { lastStitcher = stitcher; lastPkg = pkg; lastDurationMs = duration }
+            canResume = save && stoppedEarly && count > 0 || (!save && canResume)
+            val msg = when {
+                count > 0 -> "$result: $count messages captured." + if (canResume) " Resume to read older ones." else ""
+                else -> "$result."
+            }
             Log.i(TAG, msg)
             CaptureState.update { it.copy(running = false, captured = count, message = msg) }
             setOverlay(msg, running = false, done = count > 0)
+            if (count > 0) {
+                buzz()
+                if (prefs.autoOpen) openApp()
+            }
+        }
+    }
+
+    /**
+     * Drags the list down by [CaptureConfig.swipeFraction] of its height (revealing older messages),
+     * slowly, then holds the finger still so the list does not fling. Returns false if rejected.
+     */
+    private suspend fun swipeDown(area: Rect): Boolean {
+        val x = area.exactCenterX()
+        val startY = area.top + area.height() * 0.25f
+        val endY = startY + area.height() * config.swipeFraction
+        val drag = GestureDescription.StrokeDescription(Path().apply { moveTo(x, startY); lineTo(x, endY) }, 0, config.swipeMs, true)
+        if (!dispatch(GestureDescription.Builder().addStroke(drag).build())) return false
+        val hold = drag.continueStroke(Path().apply { moveTo(x, endY); lineTo(x, endY + 1) }, 0, config.swipeHoldMs, false)
+        return dispatch(GestureDescription.Builder().addStroke(hold).build())
+    }
+
+    private suspend fun dispatch(g: GestureDescription): Boolean = suspendCancellableCoroutine { cont ->
+        val ok = dispatchGesture(g, object : GestureResultCallback() {
+            override fun onCompleted(d: GestureDescription) { if (cont.isActive) cont.resume(true) }
+            override fun onCancelled(d: GestureDescription) { if (cont.isActive) cont.resume(false) }
+        }, null)
+        if (!ok && cont.isActive) cont.resume(false)
+    }
+
+    /**
+     * True once a paragraph containing [keyword] has been read and its whole message too, i.e. a
+     * different speaker's message has been read above it.
+     */
+    private fun keywordMessageComplete(items: List<Stitcher.Item>, keyword: String): Boolean {
+        val hit = items.indexOfFirst { it.text.contains(keyword, ignoreCase = true) }
+        if (hit < 0) return false
+        val firstTurnEnd = items.indexOfFirst { it.role != items.first().role }
+        return firstTurnEnd in 1..hit
+    }
+
+    /** Number of speaker turns in [items] (a message is a run of same-role paragraphs). */
+    private fun messageRuns(items: List<Stitcher.Item>): Int =
+        items.zipWithNext().count { (a, b) -> a.role != b.role } + if (items.isEmpty()) 0 else 1
+
+    /** Scrolls down to the newest message before reading, a few screens at a time. */
+    private suspend fun jumpToNewest() {
+        val scroll = targetRoot()?.let(NodeReader::findScrollable) ?: return
+        setOverlay("Going to the newest message...", running = true)
+        repeat(config.maxScrolls / JUMP_BURST) {
+            coroutineContext.ensureActive()
+            val before = NodeReader.fingerprint(scroll)
+            var moved = 0
+            while (moved < JUMP_BURST && NodeReader.scrollDown(scroll)) { moved++; delay(config.skipDelayMs) }
+            if (moved == 0 || !awaitScrollSettled(scroll, before)) return
         }
     }
 
     /**
      * Waits until the list has moved away from [before] and then stopped moving (Compose animates
      * accessibility scrolls). Reading mid-animation would let the next scroll skip unread content.
+     * Returns false if the list never moved.
      */
-    private suspend fun awaitScrollSettled(scroll: AccessibilityNodeInfo, before: String) {
+    private suspend fun awaitScrollSettled(scroll: AccessibilityNodeInfo, before: String): Boolean {
         var prev = before
         var stableFor = 0
         val deadline = System.currentTimeMillis() + config.maxSettleMs
@@ -368,18 +523,21 @@ class CaptureService : AccessibilityService() {
             delay(config.pollMs)
             val cur = NodeReader.fingerprint(scroll)
             stableFor = if (cur == prev) stableFor + 1 else 0
-            if (cur != before && stableFor >= config.stablePolls) return
+            if (cur != before && stableFor >= config.stablePolls) return true
             prev = cur
         }
         Log.d(TAG, "Settle timeout")
+        return prev != before
     }
 
-    /** Builds messages (merging consecutive same-role rows) and stores them. Returns message count. */
-    private fun saveTranscript(pkg: String?, stitcher: Stitcher): Int {
+    /** Builds messages (merging consecutive same-role rows), applies the limit and stores them. Returns message count. */
+    private fun saveTranscript(
+        pkg: String?, stitcher: Stitcher, limit: Limit, partial: Boolean, resume: Boolean, durationMs: Long,
+    ): Int {
         val items = stitcher.result()
         if (items.isEmpty()) return 0
         val roles = roleStrategy.refine(items.map { it.role })
-        val messages = mutableListOf<Message>()
+        var messages = mutableListOf<Message>()
         items.forEachIndexed { i, item ->
             val role = roles[i]
             val last = messages.lastOrNull()
@@ -392,7 +550,22 @@ class CaptureService : AccessibilityService() {
                 messages += Message(role, item.text, messages.size)
             }
         }
-        val t = Transcript(pkg ?: "unknown", System.currentTimeMillis(), messages)
+        // Limits: drop the (possibly partial) older messages beyond what was asked for.
+        limit.lastN?.let { n -> if (messages.size > n) messages = messages.takeLast(n).toMutableList() }
+        limit.keyword?.let { k ->
+            val from = messages.indexOfFirst { it.text.contains(k, ignoreCase = true) }
+            if (from > 0) messages = messages.drop(from).toMutableList()
+        }
+        messages = messages.mapIndexed { i, m -> m.copy(index = i) }.toMutableList()
+        val previous = if (resume) TranscriptStore.get(lastSavedId) else null
+        val t = Transcript(
+            sourcePackage = pkg ?: "unknown",
+            capturedAt = previous?.capturedAt ?: System.currentTimeMillis(),
+            messages = messages,
+            title = previous?.title,
+            durationMs = durationMs,
+            partial = partial,
+        )
         TranscriptStore.save(this, t)
         lastSavedId = t.id
         return messages.size

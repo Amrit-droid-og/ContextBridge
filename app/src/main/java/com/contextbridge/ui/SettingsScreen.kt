@@ -33,6 +33,11 @@ import com.contextbridge.BuildConfig
 import com.contextbridge.llm.HandoffGenerator
 import com.contextbridge.llm.ProviderType
 import com.contextbridge.model.TranscriptStore
+import com.contextbridge.pro.Pro
+import com.contextbridge.settings.AppPrefs
+import com.contextbridge.settings.CaptureScope
+import com.contextbridge.settings.ThemeMode
+import androidx.compose.runtime.collectAsState
 import com.contextbridge.settings.SettingsStore
 import kotlinx.coroutines.launch
 
@@ -48,12 +53,50 @@ fun SettingsScreen(settings: SettingsStore, nav: Nav) {
     var testResult by remember(provider) { mutableStateOf<String?>(null) }
     var testing by remember { mutableStateOf(false) }
     var confirmWipe by remember { mutableStateOf(false) }
+    val proUnlocked by Pro.unlocked.collectAsState()
+    val prefs = remember { AppPrefs(ctx) }
+    var captureScope by remember { mutableStateOf(prefs.scope) }
+    var lastN by remember { mutableStateOf(prefs.lastN) }
+    var keyword by remember { mutableStateOf(prefs.keyword) }
+    var jump by remember { mutableStateOf(prefs.jumpToNewest) }
+    var autoOpen by remember { mutableStateOf(prefs.autoOpen) }
+    var vibrate by remember { mutableStateOf(prefs.vibrate) }
+    var autoCopy by remember { mutableStateOf(prefs.autoCopyPrompt) }
+    var theme by remember { mutableStateOf(prefs.theme) }
 
     Screen("Settings", onBack = nav::back) { pad ->
         Column(
             Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            SectionCard("Capture") {
+                Text("How much to read, starting from the newest message.", style = MaterialTheme.typography.bodySmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CaptureScope.entries.forEach { s ->
+                        FilterChip(selected = s == captureScope, onClick = { captureScope = s; prefs.scope = s }, label = { Text(s.label) })
+                    }
+                }
+                when (captureScope) {
+                    CaptureScope.LAST_N -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(10, 20, 50, 100).forEach { n ->
+                            FilterChip(selected = n == lastN, onClick = { lastN = n; prefs.lastN = n }, label = { Text("$n messages") })
+                        }
+                    }
+                    CaptureScope.KEYWORD -> OutlinedTextField(
+                        value = keyword, onValueChange = { keyword = it; prefs.keyword = it },
+                        label = { Text("Stop at the message containing") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        supportingText = { Text("Reads upward until this word or phrase appears, and starts the capture there.") },
+                    )
+                    CaptureScope.ALL -> Unit
+                }
+                SwitchRow("Go to the newest message first", jump) { jump = it; prefs.jumpToNewest = it }
+                SwitchRow("Open the result when done", autoOpen) { autoOpen = it; prefs.autoOpen = it }
+                SwitchRow("Vibrate when done", vibrate) { vibrate = it; prefs.vibrate = it }
+                SwitchRow("Copy new handoff prompts automatically", autoCopy) { autoCopy = it; prefs.autoCopyPrompt = it }
+                Text("Tip: add the \"Capture button\" tile to Quick Settings, or long-press the app icon, to show the button from anywhere. " +
+                    "Tap \"Stop and keep\" during a capture to keep what was read; \"Resume capture\" continues later.",
+                    style = MaterialTheme.typography.bodySmall)
+            }
             SectionCard("Your API key (optional)") {
                 Text("Only needed to write handoff prompts inside ContextBridge. Without a key, use \"Send to an AI app\".",
                     style = MaterialTheme.typography.bodySmall)
@@ -91,10 +134,27 @@ fun SettingsScreen(settings: SettingsStore, nav: Nav) {
                 testResult?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 Text("Stored encrypted on this phone and sent only to ${provider.label}.", style = MaterialTheme.typography.bodySmall)
             }
+            if (Pro.available) SectionCard("ContextBridge Pro") {
+                Text(if (proUnlocked) "Active. Thank you." else "Handoff styles, custom instructions and export all. One-time unlock.",
+                    style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = { nav.go("pro") }) { Text(if (proUnlocked) "View Pro" else "See Pro") }
+            }
+            if (BuildConfig.DONATE_URL.isNotBlank()) SectionCard("Support development") {
+                Text("ContextBridge is free and has no ads. A tip keeps it maintained.", style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = { openUrl(ctx, BuildConfig.DONATE_URL) }) { Text("Leave a tip") }
+            }
             SectionCard("Help & privacy") {
                 TextButton(onClick = { nav.go("guide") }) { Text("Setup guide") }
                 TextButton(onClick = { nav.go("privacy") }) { Text("Privacy policy") }
                 TextButton(onClick = { openUrl(ctx, Links.ISSUES) }) { Text("Report a problem / request an app") }
+            }
+            SectionCard("Appearance") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ThemeMode.entries.forEach { m ->
+                        FilterChip(selected = m == theme, onClick = { theme = m; prefs.theme = m; UiSignals.theme.value = m },
+                            label = { Text(m.label) })
+                    }
+                }
             }
             SectionCard("Data") {
                 OutlinedButton(onClick = { confirmWipe = true }) { Text("Delete all captures") }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +45,7 @@ fun GuideScreen(settings: SettingsStore, nav: Nav) {
     val tick by UiSignals.resumeTick.collectAsState()
     val enabled = remember(tick, status.serviceConnected) { status.serviceConnected || isServiceEnabled(ctx) }
     var methodChosen by rememberSaveable { mutableStateOf(settings.hasKey()) }
+    var showDisclosure by remember { mutableStateOf(false) }
 
     val steps = listOf(enabled, status.overlayVisible || captures.isNotEmpty(), captures.isNotEmpty(), methodChosen)
     val doneCount = steps.count { it }
@@ -64,7 +66,9 @@ fun GuideScreen(settings: SettingsStore, nav: Nav) {
                 Text("Android only lets an app read another app's screen through Accessibility. ContextBridge reads text " +
                     "only when you tap Capture, never in the background.")
                 if (!enabled) {
-                    Button(onClick = { openAccessibilitySettings(ctx) }) { Text("Open Accessibility settings") }
+                    Button(onClick = {
+                        if (settings.disclosureAccepted) openAccessibilitySettings(ctx) else showDisclosure = true
+                    }) { Text("Open Accessibility settings") }
                     Text("Find ContextBridge (it may be under \"Downloaded apps\"), switch it on, then come back here.",
                         style = MaterialTheme.typography.bodySmall)
                     if (Build.VERSION.SDK_INT >= 33) {
@@ -105,7 +109,26 @@ fun GuideScreen(settings: SettingsStore, nav: Nav) {
             }
         }
     }
+    if (showDisclosure) DisclosureDialog(
+        onAgree = { showDisclosure = false; settings.disclosureAccepted = true; openAccessibilitySettings(ctx) },
+        onDismiss = { showDisclosure = false },
+    )
 }
+
+/** Shown before the user turns on the Accessibility service (required by Google Play, good practice anyway). */
+@Composable
+private fun DisclosureDialog(onAgree: () -> Unit, onDismiss: () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("How ContextBridge uses Accessibility") },
+    text = {
+        Text("ContextBridge uses the Accessibility service to read the text of the chat on your screen and to scroll it, " +
+            "only after you tap \"Capture chat\". It does not read anything else, does not run in the background and " +
+            "takes no screenshots. The captured text is stored only on this phone and is sent only to an AI app or " +
+            "provider you choose. ContextBridge does not collect or share any data with us.")
+    },
+    confirmButton = { TextButton(onClick = onAgree) { Text("Agree and continue") } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text("No thanks") } },
+)
 
 @Composable
 private fun Step(number: Int, title: String, done: Boolean, content: @Composable () -> Unit) {

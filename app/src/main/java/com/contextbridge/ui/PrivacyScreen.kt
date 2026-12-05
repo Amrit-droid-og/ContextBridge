@@ -32,6 +32,8 @@ fun PrivacyScreen(nav: Nav) {
         "What leaves your phone" to "Only what you explicitly send: (1) with an API key, the transcript goes directly to the provider " +
             "you selected (Google Gemini, OpenAI, Anthropic or OpenRouter) over HTTPS; (2) with \"Send to AI app\", the transcript " +
             "is handed to the app you pick through Android's share system. Their privacy policies apply to what you send them.",
+        "Pro license" to "If you activate Pro in the GitHub version, your license key and the product ID are sent once to " +
+            "Gumroad to check the purchase. Nothing else is sent. The Google Play version needs no key.",
         "Permissions" to "Accessibility (to read the chat you capture) and Internet (only for API calls you start). Nothing else.",
         "Open source" to "The full source code is public under the MIT license, so anyone can verify these claims.",
     )

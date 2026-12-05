@@ -147,6 +147,30 @@ object NodeReader {
     }
 
     /** Scrolls toward older messages. Falls back to ACTION_SCROLL_UP when backward is not offered. */
+    /** Debug: how the list describes itself (collection info, actions, item indexes). */
+    fun logListInfo(scroll: AccessibilityNodeInfo) {
+        val ci = scroll.collectionInfo
+        Log.d("CtxBridge", "List: class=${scroll.className} collection=${ci?.let { "${it.rowCount}x${it.columnCount}" }} " +
+            "actions=${scroll.actionList.map { it.label ?: it.id.toString() }}")
+        for (i in 0 until minOf(scroll.childCount, 12)) {
+            val c = scroll.getChild(i) ?: continue
+            val item = c.collectionItemInfo
+            Log.d("CtxBridge", "  child $i item=${item?.let { "row ${it.rowIndex}" }} clickable=${c.isClickable} long=${c.isLongClickable}")
+        }
+    }
+
+    /** Whether the list still offers scrolling toward older messages. */
+    fun canScrollUp(scroll: AccessibilityNodeInfo): Boolean {
+        scroll.refresh()
+        return scroll.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD || it.id == AccessibilityAction.ACTION_SCROLL_UP.id }
+    }
+
+    /** Scrolls toward newer messages. */
+    fun scrollDown(scroll: AccessibilityNodeInfo): Boolean {
+        if (scroll.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) return true
+        return scroll.performAction(AccessibilityAction.ACTION_SCROLL_DOWN.id)
+    }
+
     fun scrollUp(scroll: AccessibilityNodeInfo): Boolean {
         if (scroll.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) return true
         return scroll.performAction(AccessibilityAction.ACTION_SCROLL_UP.id)

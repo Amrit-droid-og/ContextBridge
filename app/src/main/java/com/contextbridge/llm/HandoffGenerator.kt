@@ -38,7 +38,8 @@ object HandoffGenerator {
         _state.value = State(transcriptId, running = true, progress = "Starting...")
         job = scope.launch {
             try {
-                val prompt = Summarizer(createProvider(p, settings.apiKey(p), settings.model(p)))
+                val style = settings.styleInstruction(com.contextbridge.pro.Pro.unlocked.value)
+                val prompt = Summarizer(createProvider(p, settings.apiKey(p), settings.model(p)), style)
                     .handoffPrompt(t) { _state.value = State(transcriptId, running = true, progress = it) }
                 TranscriptStore.save(app, t.copy(handoff = prompt))
                 _state.value = State(transcriptId, running = false, done = true)

@@ -17,6 +17,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import com.contextbridge.model.TranscriptStore
+import com.contextbridge.capture.CaptureService
+import com.contextbridge.settings.AppPrefs
 import com.contextbridge.settings.SettingsStore
 import com.contextbridge.ui.theme.ContextBridgeTheme
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +27,8 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Opens a transcript directly (used by the overlay's "Open result"). */
         const val EXTRA_TRANSCRIPT_ID = "transcript_id"
+        const val ACTION_SHOW_BUTTON = "com.contextbridge.action.SHOW_BUTTON"
+        const val ACTION_LAST_CAPTURE = "com.contextbridge.action.LAST_CAPTURE"
     }
 
     private val openRequest = MutableStateFlow<Long?>(null)
@@ -34,8 +38,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val settings = SettingsStore(this)
         TranscriptStore.init(this)
+        UiSignals.theme.value = AppPrefs(this).theme
+        com.contextbridge.pro.Pro.init(settings)
         handleIntent(intent)
-        setContent { ContextBridgeTheme { App(settings, openRequest) } }
+        setContent {
+            val theme by UiSignals.theme.collectAsState()
+            ContextBridgeTheme(theme) { App(settings, openRequest) }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -49,11 +58,20 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
+        when (intent?.action) {
+            // App-icon shortcuts.
+            ACTION_SHOW_BUTTON -> {
+                val service = CaptureService.instance
+                if (service != null) { service.showOverlay(); moveTaskToBack(true); return }
+                toast(this, "Turn on ContextBridge in Accessibility first")
+            }
+            ACTION_LAST_CAPTURE -> TranscriptStore.all.value.firstOrNull()?.let { openRequest.value = it.id }
+        }
         intent?.getLongExtra(EXTRA_TRANSCRIPT_ID, 0L)?.takeIf { it > 0 }?.let { openRequest.value = it }
     }
 }
 
-/** Minimal string-route back stack: "home", "guide", "settings", "privacy", "transcript/<id>", "handoff/<id>". */
+/** Minimal string-route back stack: "home", "guide", "settings", "privacy", "pro", "transcript/<id>", "handoff/<id>". */
 class Nav(private val stack: SnapshotStateList<String>) {
     val route: String get() = stack.last()
     val canGoBack: Boolean get() = stack.size > 1
@@ -80,6 +98,7 @@ fun App(settings: SettingsStore, openRequest: MutableStateFlow<Long?>) {
         route == "guide" -> GuideScreen(settings, nav)
         route == "settings" -> SettingsScreen(settings, nav)
         route == "privacy" -> PrivacyScreen(nav)
+        route == "pro" -> ProScreen(settings, nav)
         route.startsWith("transcript/") -> TranscriptScreen(id, settings, nav)
         route.startsWith("handoff/") -> HandoffScreen(id, nav)
         else -> HomeScreen(nav)

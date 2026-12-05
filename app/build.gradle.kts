@@ -14,8 +14,30 @@ android {
         applicationId = "com.contextbridge"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
+    }
+
+    // Two distributions. "github": free build from GitHub Releases, Pro is a one-time license key
+    // (Gumroad). "play": the paid Google Play build, Pro included, no external payment links (Play policy).
+    // Store links live in gradle.properties; an empty value hides that feature.
+    fun prop(name: String) = (project.findProperty(name) as String?).orEmpty()
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("github") {
+            dimension = "distribution"
+            buildConfigField("boolean", "PRO_INCLUDED", "false")
+            buildConfigField("String", "GUMROAD_PRODUCT_ID", "\"${prop("contextbridge.gumroadProductId")}\"")
+            buildConfigField("String", "GUMROAD_URL", "\"${prop("contextbridge.gumroadUrl")}\"")
+            buildConfigField("String", "DONATE_URL", "\"${prop("contextbridge.donateUrl")}\"")
+        }
+        create("play") {
+            dimension = "distribution"
+            buildConfigField("boolean", "PRO_INCLUDED", "true")
+            buildConfigField("String", "GUMROAD_PRODUCT_ID", "\"\"")
+            buildConfigField("String", "GUMROAD_URL", "\"\"")
+            buildConfigField("String", "DONATE_URL", "\"\"")
+        }
     }
 
     // Release signing comes from keystore.properties (git-ignored). Without it, release builds are unsigned.

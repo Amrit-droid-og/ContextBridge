@@ -29,6 +29,11 @@ private val Dark = darkColorScheme(
 )
 
 @Composable
-fun ContextBridgeTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, content = content)
+fun ContextBridgeTheme(mode: com.contextbridge.settings.ThemeMode = com.contextbridge.settings.ThemeMode.SYSTEM, content: @Composable () -> Unit) {
+    val dark = when (mode) {
+        com.contextbridge.settings.ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        com.contextbridge.settings.ThemeMode.LIGHT -> false
+        com.contextbridge.settings.ThemeMode.DARK -> true
+    }
+    MaterialTheme(colorScheme = if (dark) Dark else Light, content = content)
 }

@@ -3,6 +3,8 @@
 
     <!-- Only used to call the LLM provider the user configured (BYOK). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Short buzz when a capture finishes (can be turned off in Settings). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
         android:allowBackup="false"
@@ -19,7 +21,20 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- Quick Settings tile that shows or hides the floating capture button. -->
+        <service
+            android:name=".capture.OverlayTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <!-- Shares the transcript file with an AI app chosen by the user ("Send to AI app"). -->
         <provider

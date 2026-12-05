@@ -41,7 +41,8 @@ fun HandoffScreen(id: Long, nav: Nav) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (prompt == null) { Text("No handoff prompt yet."); return@Column }
-            Text("~${approxTokens(prompt.length)}. Paste it as the first message in any AI.", style = MaterialTheme.typography.labelLarge)
+            Text("~${approxTokens(prompt.length)} · ${prompt.length} characters. Paste it as the first message in any AI.",
+                style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { clipboard.setText(AnnotatedString(prompt)); toast(ctx, "Prompt copied") }) { Text("Copy") }
                 OutlinedButton(onClick = { AppHandoff.sendText(ctx, prompt, null) }) { Text("Share") }

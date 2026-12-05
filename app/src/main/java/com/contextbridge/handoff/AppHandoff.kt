@@ -28,9 +28,9 @@ object AppHandoff {
      * No-key handoff: sends the transcript (instructions at the top of the file) to an AI app,
      * which writes the handoff prompt with the user's own account there. [app] null = share sheet.
      */
-    fun summarizeWithApp(context: Context, t: Transcript, app: KnownApps.App?): Boolean {
+    fun summarizeWithApp(context: Context, t: Transcript, app: KnownApps.App?, style: String = ""): Boolean {
         val file = writeShareFile(context, "conversation-transcript.txt",
-            INSTRUCTIONS + "\n\n===== TRANSCRIPT =====\n\n" + t.toPlainText())
+            INSTRUCTIONS + Summarizer.styleRule(style) + "\n\n===== TRANSCRIPT =====\n\n" + t.toPlainText())
         return shareFile(context, file, "text/plain", SHORT_PROMPT, app, "Send transcript to")
     }
 
@@ -38,6 +38,13 @@ object AppHandoff {
     fun exportMarkdown(context: Context, t: Transcript, appLabel: String): Boolean {
         val file = writeShareFile(context, "conversation-${t.id}.md", t.toMarkdown(appLabel))
         return shareFile(context, file, "text/markdown", null, null, "Export transcript")
+    }
+
+    /** Pro: exports every capture as one Markdown file through the share sheet. */
+    fun exportAll(context: Context, all: List<Transcript>): Boolean {
+        val md = all.joinToString("\n\n---\n\n") { it.toMarkdown(KnownApps.label(context, it.sourcePackage)) }
+        val file = writeShareFile(context, "contextbridge-captures.md", md)
+        return shareFile(context, file, "text/markdown", null, null, "Export all captures")
     }
 
     /** Sends finished text (the handoff prompt) to an app's input box. [app] null = share sheet. */
