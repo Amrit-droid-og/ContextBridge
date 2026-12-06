@@ -18,9 +18,14 @@
          background: radial-gradient(1200px 700px at 0% 0%, #3b1f7a 0%, transparent 60%),
                      radial-gradient(900px 600px at 100% 100%, #0b4f4a 0%, transparent 60%), var(--bg);
          min-height: 100vh; line-height: 1.5; }
-  .wrap { max-width: 1040px; margin: 0 auto; padding: 32px 20px 48px; display: grid; gap: 40px;
-          grid-template-columns: 1fr; align-items: center; }
-  @media (min-width: 860px) { .wrap { grid-template-columns: 1.1fr 0.9fr; padding-top: 64px; } }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 32px 20px 48px; display: grid; column-gap: 56px;
+          grid-template-columns: 1fr; align-content: start; }
+  .wrap > section { display: contents; }
+  .wrap > section > * { grid-column: 1; }
+  @media (min-width: 860px) {
+    .wrap { grid-template-columns: 1.1fr 0.9fr; padding-top: 64px; }
+    .wrap .video { grid-column: 2; grid-row: 1 / span 7; align-self: center; margin: 0; }
+  }
   .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 20px; }
   .brand img { width: 44px; height: 44px; border-radius: 12px; }
   h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.1; margin: 24px 0 16px; letter-spacing: -0.02em; }
@@ -34,7 +39,7 @@
   ul.points li { padding-left: 28px; position: relative; }
   ul.points li::before { content: ""; position: absolute; left: 0; top: 9px; width: 12px; height: 12px; border-radius: 50%; background: var(--teal); }
   ul.points b { color: white; }
-  .video { justify-self: center; width: min(360px, 100%); aspect-ratio: 9 / 16; border-radius: 28px; overflow: hidden;
+  .video { justify-self: center; margin: 32px 0 8px; width: min(360px, 100%); aspect-ratio: 9 / 16; border-radius: 28px; overflow: hidden;
            box-shadow: 0 30px 80px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.12); background: var(--panel); }
   .video video { width: 100%; height: 100%; display: block; object-fit: cover; }
   footer { max-width: 1040px; margin: 0 auto; padding: 0 20px 40px; color: var(--muted); font-size: 14px; }
@@ -52,6 +57,10 @@
       <a class="btn secondary" href="https://github.com/Amrit-droid-og/ContextBridge">View on GitHub</a>
     </div>
     <p class="note">Free and open source. Android 8.0 or newer.</p>
+    <div class="video">
+      <video src="assets/demo.mp4" poster="assets/demo-poster.jpg" autoplay muted loop playsinline controls preload="metadata"
+             aria-label="Demo: capturing a Claude chat and continuing it in a new chat"></video>
+    </div>
     <ul class="points">
       <li><b>One tap.</b> The floating Capture button scrolls and reads every message for you.</li>
       <li><b>A real handoff.</b> Goal, decisions, current state, next steps and exact details in one prompt.</li>
@@ -59,10 +68,6 @@
       <li><b>Private by design.</b> No servers, no account, no tracking. Your chats stay on your phone.</li>
     </ul>
   </section>
-  <div class="video">
-    <video src="assets/demo.mp4" poster="assets/demo-poster.jpg" autoplay muted loop playsinline controls preload="metadata"
-           aria-label="Demo: capturing a Claude chat and continuing it in a new chat"></video>
-  </div>
 </main>
 <footer>
   <a href="https://github.com/Amrit-droid-og/ContextBridge/blob/main/PRIVACY.md">Privacy policy</a> ·

@@ -22,6 +22,23 @@ The links live in `gradle.properties`. An empty value hides that feature, so a b
    ```
 5. Build the GitHub release: `./gradlew assembleGithubRelease`.
 
+**Test it before launch:** in Gumroad, create a 100% discount code (Checkout → Discounts), buy your own product for $0, and use the license key from the receipt.
+
+**Product page text** (paste into Gumroad):
+
+> **ContextBridge Pro** (one-time, lifetime)
+>
+> Unlock the extras in ContextBridge, the Android app that moves a long AI chat to any other AI.
+>
+> - Handoff styles: Concise, Detailed and Code-focused
+> - Custom instructions for every handoff prompt (language, focus, format)
+> - Export all your captures as one Markdown file
+> - Supports an independent, ad-free, open-source app
+>
+> How it works: after buying, copy the license key from your receipt, open ContextBridge, go to Settings → ContextBridge Pro, paste the key and tap Activate. Works on up to 5 installs. Capturing chats and writing handoff prompts stay free forever.
+>
+> Requires ContextBridge 0.4.0 or newer from github.com/Amrit-droid-og/ContextBridge/releases.
+
 Buyers get a key by email and paste it in **Settings → ContextBridge Pro**. The app checks it once with Gumroad's license API (refunded keys are rejected), then works offline.
 
 The source is open, so anyone could remove the check. That's accepted: Pro is priced as a convenient way to support the app, not as DRM.

@@ -1,5 +1,11 @@
 # Changelog
 
+
+## Unreleased
+
+- Pro: license keys are checked against refunds, chargebacks, disputes, ended subscriptions and a limit of 5 activations.
+- Unit tests for the license check.
+- Project page at amrit-droid-og.github.io/ContextBridge that plays the demo video on phones.
 ## 0.3.0 (2026-12-05)
 
 ### Fixed

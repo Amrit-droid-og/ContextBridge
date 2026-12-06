@@ -33,7 +33,27 @@ object Pro {
         _unlocked.value = BuildConfig.PRO_INCLUDED || settings.proUnlocked
     }
 
+    /** Activations allowed per key (each reinstall counts as one). */
+    private const val MAX_ACTIVATIONS = 5
+
     private val client = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
+
+    /** Reads Gumroad's verify reply. Returns null if the license is good, otherwise a message for the user. */
+    fun checkReply(body: String): String? {
+        val json = runCatching { JSONObject(body) }.getOrNull() ?: return "Unexpected reply from Gumroad. Try again later."
+        val purchase = json.optJSONObject("purchase")
+        return when {
+            !json.optBoolean("success") -> json.optString("message").ifBlank { "That license key was not found." }
+            purchase == null -> "Unexpected reply from Gumroad. Try again later."
+            purchase.optBoolean("refunded") || purchase.optBoolean("chargebacked") || purchase.optBoolean("disputed") ->
+                "This purchase was refunded, so the key is no longer valid."
+            !purchase.isNull("subscription_cancelled_at") || !purchase.isNull("subscription_failed_at") ->
+                "This subscription has ended, so the key is no longer valid."
+            json.optInt("uses") > MAX_ACTIVATIONS ->
+                "This key has been activated on too many devices. Contact support if you need more."
+            else -> null
+        }
+    }
 
     /** Checks [key] with Gumroad. Returns null on success, otherwise a message for the user. */
     suspend fun activate(settings: SettingsStore, key: String): String? = withContext(Dispatchers.IO) {
@@ -46,19 +66,11 @@ object Pro {
         val request = Request.Builder().url("https://api.gumroad.com/v2/licenses/verify").post(body).build()
         try {
             client.newCall(request).execute().use { resp ->
-                val json = runCatching { JSONObject(resp.body?.string().orEmpty()) }.getOrDefault(JSONObject())
-                val purchase = json.optJSONObject("purchase")
-                when {
-                    !json.optBoolean("success") -> json.optString("message").ifBlank { "That license key was not found." }
-                    purchase == null -> "Unexpected reply from Gumroad. Try again later."
-                    purchase.optBoolean("refunded") || purchase.optBoolean("chargebacked") ->
-                        "This purchase was refunded, so the key is no longer valid."
-                    else -> {
-                        settings.proKey = license
-                        settings.proUnlocked = true
-                        _unlocked.value = true
-                        null
-                    }
+                checkReply(resp.body?.string().orEmpty()) ?: run {
+                    settings.proKey = license
+                    settings.proUnlocked = true
+                    _unlocked.value = true
+                    null
                 }
             }
         } catch (e: Exception) {
