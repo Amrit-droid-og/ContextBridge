@@ -145,8 +145,20 @@ object Pro {
     private val _unlocked = MutableStateFlow(BuildConfig.PRO_INCLUDED)
     val unlocked: StateFlow<Boolean> = _unlocked
 
-    fun init(settings: SettingsStore) {
-        _unlocked.value = BuildConfig.PRO_INCLUDED || settings.proUnlocked
+    /**
+     * Restores the unlock at start-up. A signed key is checked again every time (offline), so turning on
+     * the stored "unlocked" flag by hand does nothing without a valid key for this phone.
+     */
+    fun init(context: Context, settings: SettingsStore) {
+        val key = settings.proKey
+        val ok = when {
+            BuildConfig.PRO_INCLUDED -> true
+            !settings.proUnlocked -> false
+            key.startsWith(KEY_PREFIX) -> verifySigned(BuildConfig.LICENSE_PUBLIC_KEY, installCode(context), key)
+            else -> key.isNotBlank() && BuildConfig.GUMROAD_PRODUCT_ID.isNotBlank() // Gumroad keys were checked online
+        }
+        if (!ok && settings.proUnlocked) settings.proUnlocked = false
+        _unlocked.value = ok
     }
 
     /** Activations allowed per key (each reinstall counts as one). */

@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
         val settings = SettingsStore(this)
         TranscriptStore.init(this)
         AppPrefs(this).let { UiSignals.theme.value = it.theme; UiSignals.accent.value = it.accent; UiSignals.amoled.value = it.amoled }
-        com.contextbridge.pro.Pro.init(settings)
+        com.contextbridge.pro.Pro.init(this, settings)
         handleIntent(intent)
         setContent {
             val theme by UiSignals.theme.collectAsState()

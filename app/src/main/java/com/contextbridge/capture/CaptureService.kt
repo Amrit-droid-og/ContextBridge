@@ -122,7 +122,7 @@ class CaptureService : AccessibilityService() {
                     // Debug builds only: lock Pro again to test buying it.
                     SettingsStore(this@CaptureService).run { proUnlocked = false; proKey = "" }
                     prefs.pendingRef = ""
-                    Pro.init(SettingsStore(this@CaptureService))
+                    Pro.init(this@CaptureService, SettingsStore(this@CaptureService))
                     Log.i(TAG, "Pro reset for testing")
                 }
                 DEBUG_CANCEL -> cancelCapture()
@@ -133,7 +133,7 @@ class CaptureService : AccessibilityService() {
     override fun onServiceConnected() {
         instance = this
         Log.i(TAG, "Service connected")
-        Pro.init(SettingsStore(this))
+        Pro.init(this, SettingsStore(this))
         if (overlayWanted) showOverlay() // the system re-bound us; restore the panel
         if (BuildConfig.DEBUG) {
             val filter = IntentFilter().apply { listOf(DEBUG_SHOW, DEBUG_PROBE, DEBUG_CAPTURE, DEBUG_CANCEL, DEBUG_RESUME, DEBUG_RESET_PRO).forEach(::addAction) }

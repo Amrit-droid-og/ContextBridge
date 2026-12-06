@@ -29,18 +29,24 @@ can make keys from the open source code. A key works only on the phone whose ins
 The script runs in **amritprasadpanda@gmail.com**, the Gmail that receives FamApp's
 "You received ₹… in your FamX account" emails and buyers' key requests.
 
-### 1. Make the ready copy
-
-On the build computer run `tools/pro-mailer/make-ready.sh`. It writes
-`~/.contextbridge-keys/ContextBridge-Pro-Code.gs`: the script with the private key filled in. Keep that file
-private, and **back up** `~/.contextbridge-keys/license-private.pem` (for example in a password manager): if it
-is lost, new keys won't match the released app.
-
-### 2. Create the script
+### 1. Paste the code
 
 1. Open <https://script.google.com> signed in as amritprasadpanda@gmail.com → **New project**.
    Name it "ContextBridge Pro".
-2. Delete the sample code, paste the whole ready copy, and press **Save** (Ctrl+S).
+2. Delete the sample code, paste all of [`tools/pro-mailer/Code.gs`](../tools/pro-mailer/Code.gs) and press
+   **Save** (Ctrl+S). The code contains no secrets.
+   Copy it with `wl-copy < tools/pro-mailer/Code.gs` rather than from a terminal window, which breaks long lines.
+
+### 2. Add the signing key
+
+The private key is on the build computer at `~/.contextbridge-keys/license-private.pem` (outside the repo).
+Never commit it, paste it into a chat, or share it. **Back it up** (for example in a password manager): if it is
+lost, new keys won't match the released app.
+
+1. On the build computer run `wl-copy < ~/.contextbridge-keys/license-private.pem` (copies it without showing it).
+2. In the script editor: **Project Settings** (gear icon, left) → **Script properties** → **Add script property**.
+3. Property `PRIVATE_KEY`, value: paste. **Save script properties**.
+4. Copy something else so the key doesn't stay on the clipboard.
 
 ### 3. Run setup
 
@@ -57,15 +63,32 @@ is lost, new keys won't match the released app.
 2. Execute as **Me**, Who has access **Anyone** → **Deploy**.
 3. Copy the **Web app URL** (`https://script.google.com/macros/s/.../exec`). It goes in `gradle.properties` as
    `contextbridge.keyServiceUrl`, which lets the app unlock right after payment.
-   After changing the code later, use **Deploy → Manage deployments → Edit → Version: New version** so the URL
-   stays the same.
+   After changing the code later, use **Deploy → Manage deployments → Edit (pencil) → Version: New version →
+   Deploy** so the URL stays the same. Changing Script properties needs no new deployment.
+4. Check the signing key: open `<Web app URL>?selftest=1`. It returns a key for a code no phone can have;
+   `tools/pro-mailer/check-selftest.sh <Web app URL>` verifies it against the app's public key.
 
 ### 5. Test with a real payment
 
 Pay ₹99 to `amritpanda@famm` from another UPI app or a friend's phone, tap **Email me my key** in the app,
 add the reference number and send. Within about 5 minutes the reply arrives; tap **Activate Pro**.
 
+## Security
+
+- **Keys:** RSA-2048 signatures over the install code. The app holds only the public key and re-checks the key
+  offline every time it starts, so editing the app's settings can't unlock Pro.
+- **Payments:** only FamApp emails that passed DKIM for FamApp's own domain count, at least ₹99, from the last
+  30 days. Each payment and each reference number unlocks one phone (with a lock against two requests at once).
+- **Rate limits:** 60 requests per 10 minutes per install code and per reference number.
+- **Rotating the key** (if it may have leaked): generate a new one (`openssl genpkey -algorithm RSA -pkeyopt
+  rsa_keygen_bits:2048 -out ~/.contextbridge-keys/license-private.pem`), put the public key in
+  `gradle.properties` (`contextbridge.licensePublicKey`), update `PRIVATE_KEY` in Script properties, and release
+  the app. Existing buyers get a new key by entering their reference number again.
+
 ## Handling problems
+
+- **Issue a key by hand** (new phone, special cases): `tools/pro-mailer/issue-key.sh XXXXX-XXXXX` prints the
+  key and an Activate link for that install code.
 
 - Requests the script has handled get the Gmail label **ContextBridge/Pro done**.
 - If the payment email isn't found within 6 hours, the buyer is asked to check the number. You can reply by hand.

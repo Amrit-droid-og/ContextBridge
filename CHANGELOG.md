@@ -1,16 +1,22 @@
 # Changelog
 
 
-## Unreleased
+## 0.4.0 (2026-12-06)
 
-- Pro: max capture speed with high accuracy (standard capture is paced slightly).
-- Pro banner on the home screen and a redesigned Pro screen that shows everything Pro adds.
-- One-tap purchase: pay with any UPI app and Pro unlocks by itself (the UPI app's reference number is checked by the key service); typing the reference number or getting the key by email are fallbacks.
-- Pro by UPI: pay from any UPI app and get the key by email automatically (Google Apps Script checks the payment); keys are signed and checked offline, and work only on the phone that requested them. An "Activate Pro" link opens the app and unlocks it.
-- Pro: color themes (Teal, Rose, Amber, Forest) and a pure black dark mode.
-- Pro: license keys are checked against refunds, chargebacks, disputes, ended subscriptions and a limit of 5 activations.
-- Unit tests for the license check.
-- Project page at amrit-droid-og.github.io/ContextBridge that plays the demo video on phones.
+**ContextBridge Pro**, a one-time ₹99 unlock ([guide](docs/PRO.md)):
+
+- Max capture speed, with high accuracy.
+- Color themes (Teal, Rose, Amber, Forest) and a pure black dark mode.
+- Handoff styles, custom instructions and export all (from 0.3.0) are now part of Pro.
+- Buy in the app with any UPI app; Pro unlocks by itself in about a minute. Typing the UPI reference number or getting the key by email are fallbacks.
+- Keys are signed for one phone and checked offline every time the app starts.
+- Pro banner on the home screen, a redesigned Pro screen and answers to common questions.
+
+Also:
+
+- Project page that plays the demo video on phones: https://amrit-droid-og.github.io/ContextBridge/
+- Unit tests for license keys and UPI results.
+
 ## 0.3.0 (2026-12-05)
 
 ### Fixed

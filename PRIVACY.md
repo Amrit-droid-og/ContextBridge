@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Effective: 5 December 2026 · applies to ContextBridge 0.3.0 and later_
+_Effective: 5 December 2026 · applies to ContextBridge 0.4.0 and later_
 
 ContextBridge is built so your conversations stay yours. **It has no servers, no accounts, no analytics, no ads and no tracking.**
 

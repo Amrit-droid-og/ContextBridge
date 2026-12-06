@@ -147,8 +147,7 @@ flowchart LR
 
 Capturing chats and writing handoff prompts are free, with no ads.
 
-- **ContextBridge Pro** (one-time): handoff styles (Concise, Detailed, Code-focused), custom instructions for every prompt, and export all captures. In the GitHub version, buy a license key and enter it under Settings → ContextBridge Pro. It's checked once with Gumroad. The Google Play version includes Pro.
-- **Tip jar:** if ContextBridge saves you time, Settings → Support development.
+- **ContextBridge Pro** (one-time ₹99, no subscription): max capture speed with high accuracy, color themes and a pure black dark mode, handoff styles (Concise, Detailed, Code-focused), custom instructions for every prompt, and export all captures. Tap **Get Pro** in the app and pay with any UPI app; Pro unlocks by itself in about a minute. See the [Pro guide](docs/PRO.md) for how it works, where to find your UPI reference number, and help.
 
 ## Contribute
 
@@ -201,7 +200,8 @@ Note: `uiautomator dump` briefly suspends other accessibility services on some d
 | `capture/NodeReader.kt` | Finds the chat list, reads rows and paragraphs, filters chrome |
 | `capture/Stitcher.kt` | Merges overlapping screens (sequence-based dedupe) |
 | `capture/RoleStrategy.kt` · `AppProfile.kt` | Who said what · per-app tweaks |
-| `pro/Pro.kt` | One-time Pro unlock (Gumroad key in the GitHub build, included in the Play build) |
+| `pro/Pro.kt` | One-time Pro unlock: UPI purchase, signed keys checked offline (included in the Play build) |
+| `tools/pro-mailer/` | Google Apps Script that confirms UPI payments and issues keys ([setup](docs/PRO_EMAIL_SETUP.md)) |
 | `llm/` | `LlmProvider` + 4 providers (retry/backoff), map-reduce `Summarizer`, background generator |
 | `handoff/AppHandoff.kt` | No-key handoff via AI apps, Markdown export, "Open in" |
 | `ui/` | Compose screens: guide, home, transcript, handoff, settings, privacy |

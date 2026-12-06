@@ -13,13 +13,16 @@
  * FamApp's emails carry no reference numbers at all) by time: the earliest unclaimed payment received
  * shortly before the request.
  *
- * Setup: docs/PRO_EMAIL_SETUP.md. Paste the "ready" copy of this file made by make-ready.sh (it has the
- * private key filled in), run setup(), then deploy as a web app.
+ * Security:
+ * - The signing key lives only in Script properties (PRIVATE_KEY), never in this code, so the code is
+ *   safe to share. Keys are bound to one install code and checked offline by the app.
+ * - Each payment and each reference number can be used by one phone only (with a lock against races).
+ * - Requests are rate-limited per install code and per reference number.
+ *
+ * Setup: docs/PRO_EMAIL_SETUP.md.
  */
 
 const PRICE = 99;
-// Filled in by tools/pro-mailer/make-ready.sh (backticks, so line breaks from copying don't matter). Never commit a real key.
-const EMBEDDED_PRIVATE_KEY = ``;
 const PAYMENT_SUBJECT = 'in your FamX account';
 const SENDER_PATTERN = /(^|\.)(fam|trio)[\w-]*\.[a-z.]+$/i; // FamApp's sending domain must look like this
 const REQUEST_SUBJECT = 'ContextBridge Pro key request';
@@ -27,20 +30,41 @@ const ACTIVATE_URL = 'https://amrit-droid-og.github.io/ContextBridge/activate.ht
 const DONE_LABEL = 'ContextBridge/Pro done';
 const GIVE_UP_HOURS = 6;          // email requests: reply "payment not found" after this long
 const TIME_MATCH_MINUTES = 30;    // time matching: payment may be this much older than the request
+const PAYMENT_MAX_AGE = '30d';    // payments older than this can't be used
+const LIMIT_PER_10_MIN = 60;      // requests per install code / reference number (the app asks every 15 s)
+const SELF_TEST_CODE = 'SELF0-TEST0'; // contains 0, which install codes never do, so this key unlocks nothing
 
 // ---------------------------------------------------------------- web app
 
 /** GET ?code=XXXXX-XXXXX&ref=123456789012 → {status: ok, key} | {status: pending} | {status: error, message} */
 function doGet(e) {
-  const code = String((e && e.parameter.code) || '').toUpperCase();
-  const ref = String((e && e.parameter.ref) || '').replace(/\D/g, '');
+  const p = (e && e.parameter) || {};
+  // ?selftest=1 signs a key for a code no phone can have, so the developer can check the signing key.
+  if (p.selftest) return json({ status: 'ok', key: makeKey(SELF_TEST_CODE) });
+  const code = String(p.code || '').toUpperCase();
+  const ref = String(p.ref || '').replace(/\D/g, '');
   let out;
   if (!validCode(code) || !/^\d{12}$/.test(ref)) {
     out = { status: 'error', message: 'Enter the 12-digit UPI reference number from your payment receipt.' };
+  } else if (!allowed('c_' + code) || !allowed('r_' + ref)) {
+    out = { status: 'pending' }; // too many requests: the app keeps waiting and tries again later
   } else {
     try { out = check(code, ref, Date.now()); } catch (err) { console.error(err); out = { status: 'pending' }; }
   }
-  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+  return json(out);
+}
+
+function json(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/** Counts a request for [id]; false once it has made LIMIT_PER_10_MIN requests in the current 10 minutes. */
+function allowed(id) {
+  const cache = CacheService.getScriptCache();
+  const k = 'rl_' + id + '_' + Math.floor(Date.now() / 600000);
+  const n = Number(cache.get(k) || 0) + 1;
+  cache.put(k, String(n), 660);
+  return n <= LIMIT_PER_10_MIN;
 }
 
 // ---------------------------------------------------------------- email requests
@@ -113,12 +137,12 @@ function findPayment(code, ref, since) {
     }).sort(function (a, b) { return a.date - b.date; })[0] || null;
 }
 
-/** Genuine FamApp payment emails of at least PRICE from the last 7 days. */
+/** Genuine FamApp payment emails of at least PRICE from the last PAYMENT_MAX_AGE. */
 function payments() {
   const domain = famDomain();
   if (!domain) return [];
   const out = [];
-  GmailApp.search('from:' + domain + ' subject:"' + PAYMENT_SUBJECT + '" newer_than:7d', 0, 50).forEach(function (t) {
+  GmailApp.search('from:' + domain + ' subject:"' + PAYMENT_SUBJECT + '" newer_than:' + PAYMENT_MAX_AGE, 0, 100).forEach(function (t) {
     t.getMessages().forEach(function (m) {
       if (m.getSubject().indexOf(PAYMENT_SUBJECT) < 0 || !genuine(m, domain)) return;
       const text = m.getSubject() + '\n' + m.getPlainBody();
@@ -184,8 +208,8 @@ function amounts(text) {
 }
 
 function makeKey(code) {
-  const stored = PropertiesService.getScriptProperties().getProperty('PRIVATE_KEY') || EMBEDDED_PRIVATE_KEY;
-  if (!stored) throw new Error('No private key: paste the ready copy made by make-ready.sh');
+  const stored = PropertiesService.getScriptProperties().getProperty('PRIVATE_KEY');
+  if (!stored) throw new Error('No signing key: add PRIVATE_KEY in Project Settings → Script properties');
   const body = stored.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
   const pem = '-----BEGIN PRIVATE KEY-----\n' + body.match(/.{1,64}/g).join('\n') + '\n-----END PRIVATE KEY-----\n';
   const sig = Utilities.computeRsaSha256Signature('CB1|' + code, pem);
@@ -216,7 +240,7 @@ function setup() {
   Logger.log('2. FamApp emails: ' + (domain ? 'found, sent from ' + domain : 'NOT FOUND yet. Receive any payment in FamApp, then run setup again.'));
   if (domain) {
     const list = payments();
-    Logger.log('   Payments of ₹' + PRICE + ' or more in the last 7 days: ' + list.length);
+    Logger.log('   Payments of ₹' + PRICE + ' or more (last ' + PAYMENT_MAX_AGE + '): ' + list.length);
     const sample = GmailApp.search('from:' + domain + ' subject:"' + PAYMENT_SUBJECT + '"', 0, 1)[0];
     if (sample) {
       const text = sample.getMessages()[0].getPlainBody();

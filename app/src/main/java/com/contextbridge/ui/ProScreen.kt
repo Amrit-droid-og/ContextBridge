@@ -252,6 +252,42 @@ fun ProScreen(settings: SettingsStore, nav: Nav) {
 
                 Text("Install code: $code", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+
+            ProQuestions(ctx)
+        }
+    }
+}
+
+private val questions = listOf(
+    "Is it really one-time?" to "Yes. Pay once and keep Pro forever on this phone. Nothing renews.",
+    "Where is the UPI reference number?" to "In your UPI app's payment details: 12 digits, called UTR, UPI Ref No. " +
+        "or UPI transaction ID. Bank SMS show it too.",
+    "I reinstalled the app" to "Enter the same reference number under \"Already paid?\" and Pro comes back.",
+    "I got a new phone" to "Keys work on the phone that bought them. Email us with the reference number and the " +
+        "new phone's install code (bottom of this screen).",
+    "Is it safe?" to "You pay in your own UPI app; ContextBridge never sees your bank details or PIN. To unlock, it " +
+        "sends only the install code and the payment's reference number.",
+)
+
+@Composable
+private fun ProQuestions(ctx: Context) {
+    var open by remember { mutableStateOf<Int?>(null) }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Questions", fontWeight = FontWeight.SemiBold)
+            questions.forEachIndexed { i, (q, a) ->
+                TextButton(onClick = { open = if (open == i) null else i }, modifier = Modifier.fillMaxWidth()) {
+                    Text(q, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium)
+                }
+                if (open == i) Text(a, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { openUrl(ctx, "${Links.REPO}/blob/main/docs/PRO.md") }) { Text("Full guide") }
+                if (BuildConfig.SUPPORT_EMAIL.isNotBlank()) OutlinedButton(onClick = {
+                    openUrl(ctx, "mailto:${BuildConfig.SUPPORT_EMAIL}?subject=${Uri.encode("ContextBridge Pro help")}")
+                }) { Text("Email us") }
+            }
         }
     }
 }
