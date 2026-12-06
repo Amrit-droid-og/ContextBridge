@@ -245,6 +245,7 @@ class CaptureService : AccessibilityService() {
             }
         })
         wm.addView(panel, lp)
+        com.contextbridge.ui.requestTopFrameRate(panel, getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(android.view.Display.DEFAULT_DISPLAY))
         overlay = panel
         overlayWanted = true
         setOverlay(if (job?.isActive == true) "Capturing..." else idleText(), running = job?.isActive == true, done = lastSavedId != 0L)

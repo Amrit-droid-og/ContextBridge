@@ -71,6 +71,9 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         UiSignals.resumeTick.value++
         CaptureService.instance?.setAppInFront(true)
+        window.decorView.post {
+            requestTopFrameRate(window.decorView, if (Build.VERSION.SDK_INT >= 30) display else @Suppress("DEPRECATION") windowManager.defaultDisplay)
+        }
         lifecycleScope.launch { Updater.check(this@MainActivity) }
     }
 

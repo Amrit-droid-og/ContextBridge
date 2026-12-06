@@ -1,6 +1,10 @@
 # Changelog
 
 
+## 0.6.1 (2026-12-06)
+
+- Smoother scrolling on 120 Hz and 144 Hz screens: on Android 15 and newer the app now asks for the display's top refresh rate, instead of the 60 Hz Android uses by default.
+
 ## 0.6.0 (2026-12-06)
 
 - Updates are required and easy: when a new version is out, the app shows "Update required" and downloads and installs it by itself (the first time, allow ContextBridge to install apps, then tap Update). Later updates install on their own on Android 12 and newer.
