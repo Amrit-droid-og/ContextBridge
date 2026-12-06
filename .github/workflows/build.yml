@@ -5,7 +5,22 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
+  no-ai-coauthors:
+    # Commits must not credit an AI assistant as co-author (that would list it as a contributor).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check commit messages
+        run: |
+          if git log --format='%H%n%B' | grep -iE 'co-authored-by:.*(claude|anthropic|copilot|openai|chatgpt|gemini|cursor|codeium)|noreply@anthropic\.com|generated with \[?claude'; then
+            echo "::error::A commit credits an AI assistant. Remove the Co-Authored-By / Generated-with line."; exit 1
+          fi
   build:
     runs-on: ubuntu-latest
     steps:
@@ -15,6 +30,8 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      - name: Unit tests
+        run: ./gradlew testGithubDebugUnitTest --no-daemon
       - name: Build debug APK
         run: ./gradlew assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4

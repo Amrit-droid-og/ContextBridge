@@ -1,6 +1,14 @@
 # Changelog
 
 
+## 0.5.0 (2026-12-06)
+
+- Select captures on the home screen: long-press one, then tap others or slide your finger over them (like a photo gallery). Delete the selection in one go, or tap All.
+- Delete by date: menu → Delete by date… removes captures older than 7, 30 or 90 days, or from days you pick, after showing how many will go.
+- Filter captures by words in them, by AI app and by date (Today, Yesterday, Last 7 or 30 days, or picked dates), together.
+- "Test key" now shows the provider's reason (for example "API key not valid") instead of raw JSON.
+- Safer Pro payments: stricter checks against faked payment emails and wrong amounts.
+
 ## 0.4.1 (2026-12-06)
 
 - Fixed the UPI ID used for Pro payments: it is amritpanda@fam (0.4.0 showed amritpanda@famm; please update before buying).

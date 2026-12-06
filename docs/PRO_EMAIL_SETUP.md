@@ -77,9 +77,16 @@ add the reference number and send. Within about 5 minutes the reply arrives; tap
 
 - **Keys:** RSA-2048 signatures over the install code. The app holds only the public key and re-checks the key
   offline every time it starts, so editing the app's settings can't unlock Pro.
-- **Payments:** only FamApp emails that passed DKIM for FamApp's own domain count, at least ₹29, from the last
-  30 days. Each payment and each reference number unlocks one phone (with a lock against two requests at once).
-- **Rate limits:** 60 requests per 10 minutes per install code and per reference number.
+- **Payments:** only FamApp emails count whose DKIM check for FamApp's own domain passed in Gmail's own
+  `Authentication-Results` header (the topmost one, which Gmail adds on arrival), so a forged email carrying a
+  fake "dkim=pass" line is refused. The amount is read only from "You received ₹X" and must be at least ₹29;
+  other amounts in the email (balance, offers) are ignored. Payments older than 30 days don't count.
+- **Matching:** the reference number must appear in the email as an exact 12-digit number (not part of a longer
+  one). Each payment and each reference number unlocks one phone, with a lock against two requests at once.
+  Nothing is stored for requests that don't match a payment.
+- **Rate limits:** 60 requests per 10 minutes per install code and per reference number, and 1,500 overall.
+- **Open source:** the app's code is public, so someone could build a copy with Pro switched on. That can't be
+  prevented in an open-source app; the official release from GitHub only unlocks with a signed key.
 - **Rotating the key** (if it may have leaked): generate a new one (`openssl genpkey -algorithm RSA -pkeyopt
   rsa_keygen_bits:2048 -out ~/.contextbridge-keys/license-private.pem`), put the public key in
   `gradle.properties` (`contextbridge.licensePublicKey`), update `PRIVATE_KEY` in Script properties, and release

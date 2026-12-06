@@ -9,15 +9,18 @@
  *
  * A payment counts only if the FamApp email passed DKIM for FamApp's own domain (so a faked email can't
  * unlock Pro), is for at least PRICE, and has not been claimed by another phone. It is matched by the
- * UPI reference number if FamApp's email contains it, else by the install code in the UPI note, else (if
- * FamApp's emails carry no reference numbers at all) by time: the earliest unclaimed payment received
- * shortly before the request.
+ * UPI reference number in FamApp's email (an exact 12-digit match), else by the install code in the UPI
+ * note. The amount is read only from FamApp's "You received ₹X" line, so other amounts in the email
+ * (balance, offers) can't count.
  *
  * Security:
  * - The signing key lives only in Script properties (PRIVATE_KEY), never in this code, so the code is
  *   safe to share. Keys are bound to one install code and checked offline by the app.
  * - Each payment and each reference number can be used by one phone only (with a lock against races).
- * - Requests are rate-limited per install code and per reference number.
+ * - Only Gmail's own authentication check (the top Authentication-Results header) is trusted, so a
+ *   forged email that carries its own "dkim=pass" line is refused.
+ * - Requests are rate-limited per install code, per reference number and overall; nothing is stored for
+ *   requests that don't match a payment.
  *
  * Setup: docs/PRO_EMAIL_SETUP.md.
  */
@@ -29,9 +32,9 @@ const REQUEST_SUBJECT = 'ContextBridge Pro key request';
 const ACTIVATE_URL = 'https://amrit-droid-og.github.io/ContextBridge/activate.html#key=';
 const DONE_LABEL = 'ContextBridge/Pro done';
 const GIVE_UP_HOURS = 6;          // email requests: reply "payment not found" after this long
-const TIME_MATCH_MINUTES = 30;    // time matching: payment may be this much older than the request
 const PAYMENT_MAX_AGE = '30d';    // payments older than this can't be used
 const LIMIT_PER_10_MIN = 60;      // requests per install code / reference number (the app asks every 15 s)
+const LIMIT_ALL_PER_10_MIN = 1500; // all requests together, so a flood can't use up the Gmail quota
 const SELF_TEST_CODE = 'SELF0-TEST0'; // contains 0, which install codes never do, so this key unlocks nothing
 
 // ---------------------------------------------------------------- web app
@@ -46,10 +49,10 @@ function doGet(e) {
   let out;
   if (!validCode(code) || !/^\d{12}$/.test(ref)) {
     out = { status: 'error', message: 'Enter the 12-digit UPI reference number from your payment receipt.' };
-  } else if (!allowed('c_' + code) || !allowed('r_' + ref)) {
+  } else if (!allowed('all', LIMIT_ALL_PER_10_MIN) || !allowed('c_' + code) || !allowed('r_' + ref)) {
     out = { status: 'pending' }; // too many requests: the app keeps waiting and tries again later
   } else {
-    try { out = check(code, ref, Date.now()); } catch (err) { console.error(err); out = { status: 'pending' }; }
+    try { out = check(code, ref); } catch (err) { console.error(err); out = { status: 'pending' }; }
   }
   return json(out);
 }
@@ -59,12 +62,12 @@ function json(obj) {
 }
 
 /** Counts a request for [id]; false once it has made LIMIT_PER_10_MIN requests in the current 10 minutes. */
-function allowed(id) {
+function allowed(id, limit) {
   const cache = CacheService.getScriptCache();
   const k = 'rl_' + id + '_' + Math.floor(Date.now() / 600000);
   const n = Number(cache.get(k) || 0) + 1;
   cache.put(k, String(n), 660);
-  return n <= LIMIT_PER_10_MIN;
+  return n <= (limit || LIMIT_PER_10_MIN);
 }
 
 // ---------------------------------------------------------------- email requests
@@ -81,7 +84,7 @@ function processRequests() {
       thread.addLabel(done);
       continue;
     }
-    const result = check(req.code, req.ref, msg.getDate().getTime());
+    const result = check(req.code, req.ref);
     if (result.status === 'ok') {
       sendKey(thread, req.code, result.key);
       thread.addLabel(done);
@@ -99,7 +102,7 @@ function processRequests() {
 
 // ---------------------------------------------------------------- checking a purchase
 
-function check(code, ref, requestTime) {
+function check(code, ref) {
   const props = PropertiesService.getScriptProperties();
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -108,15 +111,10 @@ function check(code, ref, requestTime) {
     if (usedBy === code) return { status: 'ok', key: makeKey(code) };
     if (usedBy) return { status: 'error', message: 'This UPI reference number (' + ref + ') was already used to activate another phone.' };
 
-    const seenKey = 'seen_' + ref + '_' + code;
-    const since = Number(props.getProperty(seenKey) || 0) || requestTime;
-    props.setProperty(seenKey, String(since));
-
-    const payment = findPayment(code, ref, since);
+    const payment = findPayment(code, ref);
     if (!payment) return { status: 'pending' };
     props.setProperty('msg_' + payment.id, code);
     props.setProperty('ref_' + ref, code);
-    props.deleteProperty(seenKey);
     return { status: 'ok', key: makeKey(code) };
   } finally {
     lock.releaseLock();
@@ -124,17 +122,15 @@ function check(code, ref, requestTime) {
 }
 
 /** The FamApp payment email that pays for this request, or null. */
-function findPayment(code, ref, since) {
+function findPayment(code, ref) {
   const props = PropertiesService.getScriptProperties();
   const free = payments().filter(function (p) {
     const owner = props.getProperty('msg_' + p.id);
     return !owner || owner === code;
   });
-  return free.find(function (p) { return p.text.indexOf(ref) >= 0; }) ||
-    free.find(function (p) { return p.text.toUpperCase().indexOf(code) >= 0; }) ||
-    free.filter(function (p) {
-      return !/\b\d{12}\b/.test(p.text) && p.date >= since - TIME_MATCH_MINUTES * 60000 && p.date <= since + 15 * 60000;
-    }).sort(function (a, b) { return a.date - b.date; })[0] || null;
+  const exactRef = new RegExp('(^|\\D)' + ref + '(\\D|$)');
+  return free.find(function (p) { return exactRef.test(p.text); }) ||
+    free.find(function (p) { return p.text.toUpperCase().indexOf(code) >= 0; }) || null;
 }
 
 /** Genuine FamApp payment emails of at least PRICE from the last PAYMENT_MAX_AGE. */
@@ -146,7 +142,7 @@ function payments() {
     t.getMessages().forEach(function (m) {
       if (m.getSubject().indexOf(PAYMENT_SUBJECT) < 0 || !genuine(m, domain)) return;
       const text = m.getSubject() + '\n' + m.getPlainBody();
-      const amount = Math.max.apply(null, amounts(m.getSubject()).concat(amounts(text), [0]));
+      const amount = receivedAmount(m.getSubject(), m.getPlainBody());
       if (amount >= PRICE) out.push({ id: m.getId(), date: m.getDate().getTime(), text: text, amount: amount });
     });
   });
@@ -180,9 +176,13 @@ function genuine(msg, domain) {
   const from = senderDomain(msg);
   if (from !== domain && !from.endsWith('.' + domain)) return false;
   const raw = msg.getRawContent();
-  const headers = raw.slice(0, raw.search(/\r?\n\r?\n/));
+  // Unfold the headers, then look only at the topmost Authentication-Results: Gmail adds it on arrival,
+  // above any such header a sender may have put in the email.
+  const headers = raw.slice(0, raw.search(/\r?\n\r?\n/)).replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/);
+  const auth = headers.find(function (h) { return /^authentication-results:/i.test(h); }) || '';
+  if (!/^authentication-results:\s*mx\.google\.com\s*;/i.test(auth)) return false;
   const d = domain.replace(/\./g, '\\.');
-  return new RegExp('dkim=pass[^;]*header\\.(i|d)=@?([\\w-]+\\.)*' + d + '\\b', 'i').test(headers);
+  return new RegExp('dkim=pass[^;]*header\\.(i|d)=@?([\\w-]+\\.)*' + d + '\\b', 'i').test(auth);
 }
 
 // ---------------------------------------------------------------- helpers
@@ -198,13 +198,14 @@ function parseRequest(text) {
   return { code: code, ref: ref && /^\d{12}$/.test(ref) ? ref : null };
 }
 
-/** Rupee amounts in a text: ₹200.0, Rs. 99.00, INR 99. */
-function amounts(text) {
-  const out = [];
-  const re = /(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)/gi;
-  let m;
-  while ((m = re.exec(text))) out.push(Number(m[1].replace(/,/g, '')));
-  return out;
+/**
+ * The amount received, from FamApp's subject "You received ₹200.0 in your FamX account" (or the same
+ * "received ₹X" phrase in the body). Other amounts in the email are ignored. 0 if not found.
+ */
+function receivedAmount(subject, body) {
+  const re = /received\s*(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)/i;
+  const m = subject.match(re) || body.match(re);
+  return m ? Number(m[1].replace(/,/g, '')) : 0;
 }
 
 function makeKey(code) {
@@ -244,7 +245,7 @@ function setup() {
     const sample = GmailApp.search('from:' + domain + ' subject:"' + PAYMENT_SUBJECT + '"', 0, 1)[0];
     if (sample) {
       const text = sample.getMessages()[0].getPlainBody();
-      Logger.log('   Latest email contains a 12-digit reference number: ' + (/\b\d{12}\b/.test(text) ? 'yes' : 'no (time matching will be used)'));
+      Logger.log('   Latest email contains a 12-digit reference number: ' + (/\b\d{12}\b/.test(text) ? 'yes' : 'NO: buyers must email their install code; tell the developer'));
     }
   }
   ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });

@@ -94,6 +94,13 @@ object TranscriptStore {
         _all.update { list -> list.filter { it.id != id } }
     }
 
+    /** Deletes several captures at once. */
+    fun deleteMany(context: Context, ids: Collection<Long>) {
+        val set = ids.toSet()
+        set.forEach { File(dir(context), "$it.json").delete() }
+        _all.update { list -> list.filter { it.id !in set } }
+    }
+
     fun deleteAll(context: Context) {
         dir(context).listFiles()?.forEach { it.delete() }
         File(context.cacheDir, "share").deleteRecursively()

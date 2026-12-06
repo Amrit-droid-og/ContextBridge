@@ -60,7 +60,9 @@ internal object Http {
                         if (resp.isSuccessful) return@withContext JSONObject(text)
                         val retryable = resp.code == 429 || resp.code >= 500
                         if (!retryable || attempt == MAX_RETRIES) {
-                            throw LlmException("HTTP ${resp.code}: ${text.take(400)}")
+                            // Gemini, OpenAI, Anthropic and OpenRouter all put a readable reason in error.message.
+                            val reason = runCatching { JSONObject(text).getJSONObject("error").getString("message") }.getOrNull()
+                            throw LlmException("HTTP ${resp.code}: ${reason ?: text.take(400)}")
                         }
                         resp.header("Retry-After")?.toLongOrNull()?.let { waitMs = it * 1000 }
                         Log.w("CtxBridge", "HTTP ${resp.code}, retrying in ${waitMs}ms")

@@ -14,8 +14,8 @@ android {
         applicationId = "com.contextbridge"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "0.4.1"
+        versionCode = 6
+        versionName = "0.5.0"
     }
 
     // Two distributions. "github": free build from GitHub Releases, Pro is a one-time license key

@@ -82,13 +82,13 @@ Tested on a Realme RMX5110 (Android 17). Reports from other devices are very wel
 - **One-tap capture** from a draggable floating button. Auto-scrolls, dedupes overlapping screens, keeps the order, and labels who said what.
 - **Handoff prompt in 6 sections**: goal, decisions, current state, next steps, verbatim details, your style. Long chats are summarized in chunks and then merged.
 - **Two ways to generate**: no-key (via an AI app you're signed into) or BYOK (Gemini · OpenAI · Anthropic · OpenRouter) with a **Test key** button and "get a key" links.
-- **Capture history** with Markdown export, copy raw, and per-capture delete.
+- **Capture history** with Markdown export, copy raw, and delete: one capture, a selection (long-press, then slide your finger over more, like a photo gallery), or everything older than a date.
 - **Open in...** Claude / ChatGPT / Gemini / DeepSeek with one tap.
 - **Interactive setup guide** that checks each step live.
 - **Stop and keep / Resume:** stop a capture at any point and keep what was read; resume later to read further back.
 - **Capture limits:** the whole chat, only the last 10/20/50/100 messages, or back to a keyword.
 - **Quick access:** Quick Settings tile and app-icon shortcuts for the capture button; it remembers where you put it.
-- **Find things fast:** search and filter captures, search inside a capture, rename captures.
+- **Find things fast:** filter captures by words, by AI app and by date, search inside a capture, rename captures.
 - **Edit before handing off:** long-press a message to copy it or remove it.
 - **Hands-off capture:** jumps to the newest message, keeps the screen on, buzzes when done, can open the result automatically.
 - Material 3 with light, dark or system theme.
