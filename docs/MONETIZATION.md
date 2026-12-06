@@ -30,6 +30,8 @@ The links live in `gradle.properties`. An empty value hides that feature, so a b
 >
 > Unlock the extras in ContextBridge, the Android app that moves a long AI chat to any other AI.
 >
+> - Unlock the max capture speed possible, with high accuracy
+> - Color themes: Teal, Rose, Amber, Forest and a pure black dark mode
 > - Handoff styles: Concise, Detailed and Code-focused
 > - Custom instructions for every handoff prompt (language, focus, format)
 > - Export all your captures as one Markdown file

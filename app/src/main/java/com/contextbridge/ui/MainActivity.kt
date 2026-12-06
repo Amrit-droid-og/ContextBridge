@@ -38,12 +38,18 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val settings = SettingsStore(this)
         TranscriptStore.init(this)
-        UiSignals.theme.value = AppPrefs(this).theme
+        AppPrefs(this).let { UiSignals.theme.value = it.theme; UiSignals.accent.value = it.accent; UiSignals.amoled.value = it.amoled }
         com.contextbridge.pro.Pro.init(settings)
         handleIntent(intent)
         setContent {
             val theme by UiSignals.theme.collectAsState()
-            ContextBridgeTheme(theme) { App(settings, openRequest) }
+            val accent by UiSignals.accent.collectAsState()
+            val amoled by UiSignals.amoled.collectAsState()
+            val pro by com.contextbridge.pro.Pro.unlocked.collectAsState()
+            // Pro looks fall back to the default if Pro is not active.
+            ContextBridgeTheme(theme, accent.takeIf { pro || !it.pro } ?: com.contextbridge.settings.AccentTheme.INDIGO, amoled && pro) {
+                App(settings, openRequest)
+            }
         }
     }
 

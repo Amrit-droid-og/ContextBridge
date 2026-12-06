@@ -3,6 +3,8 @@
 
 ## Unreleased
 
+- Pro: max capture speed with high accuracy (standard capture is paced slightly).
+- Pro: color themes (Teal, Rose, Amber, Forest) and a pure black dark mode.
 - Pro: license keys are checked against refunds, chargebacks, disputes, ended subscriptions and a limit of 5 activations.
 - Unit tests for the license check.
 - Project page at amrit-droid-og.github.io/ContextBridge that plays the demo video on phones.

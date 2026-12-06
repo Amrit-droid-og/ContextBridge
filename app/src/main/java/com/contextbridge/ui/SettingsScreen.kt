@@ -37,6 +37,7 @@ import com.contextbridge.pro.Pro
 import com.contextbridge.settings.AppPrefs
 import com.contextbridge.settings.CaptureScope
 import com.contextbridge.settings.ThemeMode
+import com.contextbridge.settings.AccentTheme
 import androidx.compose.runtime.collectAsState
 import com.contextbridge.settings.SettingsStore
 import kotlinx.coroutines.launch
@@ -63,6 +64,8 @@ fun SettingsScreen(settings: SettingsStore, nav: Nav) {
     var vibrate by remember { mutableStateOf(prefs.vibrate) }
     var autoCopy by remember { mutableStateOf(prefs.autoCopyPrompt) }
     var theme by remember { mutableStateOf(prefs.theme) }
+    var accent by remember { mutableStateOf(prefs.accent) }
+    var amoled by remember { mutableStateOf(prefs.amoled) }
 
     Screen("Settings", onBack = nav::back) { pad ->
         Column(
@@ -135,7 +138,7 @@ fun SettingsScreen(settings: SettingsStore, nav: Nav) {
                 Text("Stored encrypted on this phone and sent only to ${provider.label}.", style = MaterialTheme.typography.bodySmall)
             }
             if (Pro.available) SectionCard("ContextBridge Pro") {
-                Text(if (proUnlocked) "Active. Thank you." else "Handoff styles, custom instructions and export all. One-time unlock.",
+                Text(if (proUnlocked) "Active. Thank you." else "Max capture speed, color themes, handoff styles and more. One-time unlock.",
                     style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = { nav.go("pro") }) { Text(if (proUnlocked) "View Pro" else "See Pro") }
             }
@@ -153,6 +156,20 @@ fun SettingsScreen(settings: SettingsStore, nav: Nav) {
                     ThemeMode.entries.forEach { m ->
                         FilterChip(selected = m == theme, onClick = { theme = m; prefs.theme = m; UiSignals.theme.value = m },
                             label = { Text(m.label) })
+                    }
+                }
+                if (Pro.available) {
+                    Text("Accent color", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AccentTheme.entries.forEach { a ->
+                            val locked = a.pro && !proUnlocked
+                            FilterChip(selected = a == accent && !locked, onClick = {
+                                if (locked) nav.go("pro") else { accent = a; prefs.accent = a; UiSignals.accent.value = a }
+                            }, label = { Text(if (locked) "${a.label} (Pro)" else a.label) })
+                        }
+                    }
+                    SwitchRow(if (proUnlocked) "Pure black dark mode" else "Pure black dark mode (Pro)", amoled && proUnlocked) {
+                        if (!proUnlocked) nav.go("pro") else { amoled = it; prefs.amoled = it; UiSignals.amoled.value = it }
                     }
                 }
             }

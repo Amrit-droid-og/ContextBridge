@@ -8,6 +8,11 @@ enum class CaptureScope(val label: String) { ALL("Whole chat"), LAST_N("Last mes
 
 enum class ThemeMode(val label: String) { SYSTEM("System"), LIGHT("Light"), DARK("Dark") }
 
+/** Accent colors. Indigo is free; the others are part of Pro. */
+enum class AccentTheme(val label: String, val pro: Boolean) {
+    INDIGO("Indigo", false), TEAL("Teal", true), ROSE("Rose", true), AMBER("Amber", true), FOREST("Forest", true),
+}
+
 /**
  * Non-secret preferences (capture options, theme, overlay position) in plain SharedPreferences, so
  * the capture service can read them instantly. Secrets live in [SettingsStore].
@@ -38,6 +43,15 @@ class AppPrefs(context: Context) {
     var autoCopyPrompt: Boolean
         get() = p.getBoolean("auto_copy", true)
         set(v) = p.edit().putBoolean("auto_copy", v).apply()
+    var accent: AccentTheme
+        get() = runCatching { AccentTheme.valueOf(p.getString("accent", null)!!) }.getOrDefault(AccentTheme.INDIGO)
+        set(v) = p.edit().putString("accent", v.name).apply()
+
+    /** Pure black backgrounds in dark mode (Pro). */
+    var amoled: Boolean
+        get() = p.getBoolean("amoled", false)
+        set(v) = p.edit().putBoolean("amoled", v).apply()
+
     var theme: ThemeMode
         get() = runCatching { ThemeMode.valueOf(p.getString("theme", null)!!) }.getOrDefault(ThemeMode.SYSTEM)
         set(v) = p.edit().putString("theme", v.name).apply()

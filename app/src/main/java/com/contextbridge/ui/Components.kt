@@ -45,6 +45,8 @@ object Links {
 object UiSignals {
     val resumeTick = MutableStateFlow(0)
     val theme = MutableStateFlow(com.contextbridge.settings.ThemeMode.SYSTEM)
+    val accent = MutableStateFlow(com.contextbridge.settings.AccentTheme.INDIGO)
+    val amoled = MutableStateFlow(false)
 }
 
 /** Standard page: top app bar (with optional back arrow) + content. */

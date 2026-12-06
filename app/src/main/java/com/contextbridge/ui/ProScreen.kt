@@ -46,6 +46,8 @@ fun ProScreen(settings: SettingsStore, nav: Nav) {
                 else "One-time unlock. No subscription, no account.",
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             SectionCard("What you get") {
+                StatusLine(true, "Unlock the max capture speed possible, with high accuracy")
+                StatusLine(true, "Color themes: Teal, Rose, Amber, Forest and pure black dark mode")
                 StatusLine(true, "Handoff styles: Concise, Detailed, Code-focused")
                 StatusLine(true, "Custom instructions for every handoff prompt")
                 StatusLine(true, "Export all captures as one Markdown file")

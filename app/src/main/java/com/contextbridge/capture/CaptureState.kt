@@ -17,7 +17,15 @@ data class CaptureConfig(
     val swipeHoldMs: Long = 250,       // slow swipe: finger held still at the end, so the list does not fling
     val maxScrolls: Int = 400,         // hard cap on scroll steps
     val maxItems: Int = 3000,          // hard cap on captured items
-)
+    val paceMs: Long = 0,              // extra pause after each scroll (standard speed only)
+) {
+    companion object {
+        /** Pro: the fastest settings that still captured every message in testing. */
+        val FAST = CaptureConfig()
+        /** Free: same accuracy, paced a little slower. */
+        val STANDARD = CaptureConfig(paceMs = 180, maxSkipScreens = 6)
+    }
+}
 
 /** Live status shared between the service, the overlay and the UI ("Test capture" screen). */
 object CaptureState {

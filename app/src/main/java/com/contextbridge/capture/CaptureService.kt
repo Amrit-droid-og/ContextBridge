@@ -30,6 +30,8 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import com.contextbridge.BuildConfig
+import com.contextbridge.settings.SettingsStore
+import com.contextbridge.pro.Pro
 import com.contextbridge.settings.AppPrefs
 import com.contextbridge.settings.CaptureScope
 import com.contextbridge.model.KnownApps
@@ -77,7 +79,7 @@ class CaptureService : AccessibilityService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var job: Job? = null
-    private val config = CaptureConfig()
+    private var config = CaptureConfig.FAST
     var roleStrategy: RoleStrategy = DefaultRoleStrategy()
 
     // Overlay views
@@ -110,6 +112,8 @@ class CaptureService : AccessibilityService() {
                     intent.getStringExtra("scope")?.let { prefs.scope = CaptureScope.valueOf(it) }
                     if (intent.hasExtra("n")) prefs.lastN = intent.getIntExtra("n", 20)
                     intent.getStringExtra("keyword")?.let { prefs.keyword = it }
+                    // --es speed FAST|STANDARD forces a capture speed for timing tests
+                    debugSpeed = intent.getStringExtra("speed")
                     startCapture()
                 }
                 DEBUG_RESUME -> startCapture(resume = true)
@@ -121,6 +125,7 @@ class CaptureService : AccessibilityService() {
     override fun onServiceConnected() {
         instance = this
         Log.i(TAG, "Service connected")
+        Pro.init(SettingsStore(this))
         if (overlayWanted) showOverlay() // the system re-bound us; restore the panel
         if (BuildConfig.DEBUG) {
             val filter = IntentFilter().apply { listOf(DEBUG_SHOW, DEBUG_PROBE, DEBUG_CAPTURE, DEBUG_CANCEL, DEBUG_RESUME).forEach(::addAction) }
@@ -344,7 +349,13 @@ class CaptureService : AccessibilityService() {
         CaptureScope.KEYWORD -> Limit(keyword = prefs.keyword.trim().takeIf { it.isNotEmpty() })
     }
 
+    private var debugSpeed: String? = null
+
     private suspend fun runCapture(resume: Boolean) {
+        // Pro gets the fastest speed. Free capture is paced a little slower, but only when Pro can be bought.
+        val fast = when (debugSpeed) { "FAST" -> true; "STANDARD" -> false; else -> Pro.unlocked.value || !Pro.available }
+        config = if (fast) CaptureConfig.FAST else CaptureConfig.STANDARD
+        Log.i(TAG, "Capture speed: ${if (fast) "fast (Pro)" else "standard"}")
         val stitcher = if (resume) lastStitcher ?: Stitcher() else Stitcher()
         val limit = if (resume) Limit() else currentLimit()
         val started = System.currentTimeMillis()
@@ -442,6 +453,7 @@ class CaptureService : AccessibilityService() {
                 if (done > 1) Log.d(TAG, "Skipped $done screens of already-read text")
                 scrolls += done
                 awaitScrollSettled(scroll, before)
+                if (config.paceMs > 0) delay(config.paceMs)
             }
         } catch (e: CancellationException) {
             result = "Stopped"; stoppedEarly = true
