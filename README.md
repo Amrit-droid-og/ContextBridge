@@ -18,7 +18,7 @@
 
 <p align="center">
   <img src="docs/assets/demo.gif" width="300" alt="Demo: capture a Claude chat, ChatGPT writes the handoff prompt, a new chat continues where it left off">
-  <br><sub>A Claude chat captured in 5 s, turned into a handoff prompt, and continued in a new chat. <a href="docs/assets/demo.mp4">Full video (1080p, 60 fps)</a></sub>
+  <br><sub>A Claude chat captured in 5 s, turned into a handoff prompt, and continued in a new chat. <a href="https://amrit-droid-og.github.io/ContextBridge/">Watch the full video (1080p, 60 fps)</a></sub>
 </p>
 
 ---

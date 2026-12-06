@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ContextBridge: move any AI chat to any other AI</title>
+<meta name="description" content="Hit the AI chat limit? Capture a whole Claude, ChatGPT or DeepSeek conversation on Android and continue it in any other AI. On-device, no servers, open source.">
+<meta property="og:title" content="ContextBridge: move any AI chat to any other AI">
+<meta property="og:description" content="Capture a long AI chat on your phone and continue it in any other AI. Private, free, open source.">
+<meta property="og:image" content="https://amrit-droid-og.github.io/ContextBridge/assets/social-preview.png">
+<meta property="og:url" content="https://amrit-droid-og.github.io/ContextBridge/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/logo-512.png">
+<style>
+  :root { --bg: #0f0c29; --panel: #1e1b4b; --text: #eef0ff; --muted: #b8bce6; --brand: #6366f1; --teal: #5eead4; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text);
+         background: radial-gradient(1200px 700px at 0% 0%, #3b1f7a 0%, transparent 60%),
+                     radial-gradient(900px 600px at 100% 100%, #0b4f4a 0%, transparent 60%), var(--bg);
+         min-height: 100vh; line-height: 1.5; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 32px 20px 48px; display: grid; gap: 40px;
+          grid-template-columns: 1fr; align-items: center; }
+  @media (min-width: 860px) { .wrap { grid-template-columns: 1.1fr 0.9fr; padding-top: 64px; } }
+  .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 20px; }
+  .brand img { width: 44px; height: 44px; border-radius: 12px; }
+  h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.1; margin: 24px 0 16px; letter-spacing: -0.02em; }
+  .lead { font-size: 19px; color: var(--muted); margin: 0 0 28px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn { display: inline-block; padding: 14px 22px; border-radius: 999px; font-weight: 600; text-decoration: none; font-size: 16px; }
+  .btn.primary { background: var(--brand); color: white; box-shadow: 0 8px 24px rgba(99, 102, 241, 0.4); }
+  .btn.secondary { border: 1px solid rgba(255,255,255,0.25); color: var(--text); }
+  .note { font-size: 14px; color: var(--muted); margin-top: 12px; }
+  ul.points { list-style: none; padding: 0; margin: 32px 0 0; display: grid; gap: 14px; }
+  ul.points li { padding-left: 28px; position: relative; }
+  ul.points li::before { content: ""; position: absolute; left: 0; top: 9px; width: 12px; height: 12px; border-radius: 50%; background: var(--teal); }
+  ul.points b { color: white; }
+  .video { justify-self: center; width: min(360px, 100%); aspect-ratio: 9 / 16; border-radius: 28px; overflow: hidden;
+           box-shadow: 0 30px 80px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.12); background: var(--panel); }
+  .video video { width: 100%; height: 100%; display: block; object-fit: cover; }
+  footer { max-width: 1040px; margin: 0 auto; padding: 0 20px 40px; color: var(--muted); font-size: 14px; }
+  footer a { color: var(--muted); }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <section>
+    <div class="brand"><img src="assets/logo-512.png" alt="">ContextBridge</div>
+    <h1>Hit the chat limit? Don't start over.</h1>
+    <p class="lead">Capture a whole Claude, ChatGPT or DeepSeek conversation on your Android phone and continue it in any other AI, exactly where you left off.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/Amrit-droid-og/ContextBridge/releases/latest">Download for Android</a>
+      <a class="btn secondary" href="https://github.com/Amrit-droid-og/ContextBridge">View on GitHub</a>
+    </div>
+    <p class="note">Free and open source. Android 8.0 or newer.</p>
+    <ul class="points">
+      <li><b>One tap.</b> The floating Capture button scrolls and reads every message for you.</li>
+      <li><b>A real handoff.</b> Goal, decisions, current state, next steps and exact details in one prompt.</li>
+      <li><b>No API key needed.</b> Let an AI app you already use write the prompt, or bring your own key.</li>
+      <li><b>Private by design.</b> No servers, no account, no tracking. Your chats stay on your phone.</li>
+    </ul>
+  </section>
+  <div class="video">
+    <video src="assets/demo.mp4" poster="assets/demo-poster.jpg" autoplay muted loop playsinline controls preload="metadata"
+           aria-label="Demo: capturing a Claude chat and continuing it in a new chat"></video>
+  </div>
+</main>
+<footer>
+  <a href="https://github.com/Amrit-droid-og/ContextBridge/blob/main/PRIVACY.md">Privacy policy</a> ·
+  <a href="https://github.com/Amrit-droid-og/ContextBridge/issues">Report a problem</a> ·
+  MIT license. Not affiliated with Anthropic, OpenAI, Google or DeepSeek.
+</footer>
+</body>
+</html>
