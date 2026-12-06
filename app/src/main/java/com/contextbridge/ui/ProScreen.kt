@@ -2,6 +2,9 @@ package com.contextbridge.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -22,6 +25,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import com.contextbridge.BuildConfig
 import com.contextbridge.pro.Pro
 import com.contextbridge.settings.SettingsStore
@@ -36,6 +45,22 @@ fun ProScreen(settings: SettingsStore, nav: Nav) {
     var key by remember { mutableStateOf(settings.proKey) }
     var checking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val code = remember { Pro.installCode(ctx) }
+    val pending by Pro.pendingKey.collectAsState()
+
+    fun activate() {
+        checking = true
+        scope.launch {
+            error = Pro.activate(settings, key, code)
+            checking = false
+            if (error == null) toast(ctx, "Pro unlocked")
+        }
+    }
+
+    // Opened from an "Activate Pro" link: fill in the key and activate straight away.
+    LaunchedEffect(pending) {
+        pending?.let { key = it; Pro.pendingKey.value = null; if (!unlocked) activate() }
+    }
 
     Screen("ContextBridge Pro", onBack = nav::back) { pad ->
         Column(
@@ -54,28 +79,74 @@ fun ProScreen(settings: SettingsStore, nav: Nav) {
                 StatusLine(true, "Support an independent, ad-free, open-source app")
                 Text("Capturing chats and writing handoff prompts stay free.", style = MaterialTheme.typography.bodySmall)
             }
+            if (!unlocked && !BuildConfig.PRO_INCLUDED && Pro.upiAvailable) {
+                SectionCard("Get Pro with UPI · \u20B9${BuildConfig.UPI_PRICE}", MaterialTheme.colorScheme.primaryContainer) {
+                    Text("1. Pay \u20B9${BuildConfig.UPI_PRICE} to ${BuildConfig.UPI_ID} from any UPI app.",
+                        style = MaterialTheme.typography.bodyMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { payUpi(ctx, code) }) { Text("Pay with UPI") }
+                        OutlinedButton(onClick = { copy(ctx, BuildConfig.UPI_ID); toast(ctx, "UPI ID copied") }) { Text("Copy UPI ID") }
+                    }
+                    Text("2. Email us the 12-digit UPI reference number (UTR) from your payment receipt. " +
+                        "Your key arrives by email within a few minutes.", style = MaterialTheme.typography.bodyMedium)
+                    Button(onClick = { emailForKey(ctx, code) }) { Text("Email me my key") }
+                    Text("3. Tap \"Activate Pro\" in the reply, or paste the key below.", style = MaterialTheme.typography.bodyMedium)
+                    Text("Your install code: $code", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                }
+            }
             if (!unlocked && !BuildConfig.PRO_INCLUDED) {
-                SectionCard("Get Pro", MaterialTheme.colorScheme.primaryContainer) {
-                    Text("Buy a license key on Gumroad, then paste it here. The key is checked once with Gumroad; " +
-                        "nothing else is sent.", style = MaterialTheme.typography.bodySmall)
+                SectionCard(if (Pro.upiAvailable) "Have a key?" else "Get Pro",
+                    if (Pro.upiAvailable) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primaryContainer) {
                     if (BuildConfig.GUMROAD_URL.isNotBlank()) {
-                        Button(onClick = { openUrl(ctx, BuildConfig.GUMROAD_URL) }) { Text("Buy Pro") }
+                        Text("Outside India? Buy a license key on Gumroad, then paste it here.", style = MaterialTheme.typography.bodySmall)
+                        Button(onClick = { openUrl(ctx, BuildConfig.GUMROAD_URL) }) { Text("Buy on Gumroad") }
                     }
                     OutlinedTextField(
                         value = key, onValueChange = { key = it; error = null }, label = { Text("License key") },
                         singleLine = true, modifier = Modifier.fillMaxWidth(),
                     )
-                    Button(enabled = !checking && key.isNotBlank(), onClick = {
-                        checking = true
-                        scope.launch {
-                            error = Pro.activate(settings, key)
-                            checking = false
-                            if (error == null) toast(ctx, "Pro unlocked")
-                        }
-                    }) { Text(if (checking) "Checking..." else "Activate") }
+                    Button(enabled = !checking && key.isNotBlank(), onClick = ::activate) { Text(if (checking) "Checking..." else "Activate") }
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 }
             }
         }
     }
+}
+
+/** Opens the buyer's UPI app with the UPI ID, amount and a note carrying the install code. */
+private fun payUpi(ctx: Context, code: String) {
+    val uri = Uri.Builder().scheme("upi").authority("pay")
+        .appendQueryParameter("pa", BuildConfig.UPI_ID)
+        .appendQueryParameter("pn", "ContextBridge")
+        .appendQueryParameter("am", BuildConfig.UPI_PRICE + ".00")
+        .appendQueryParameter("cu", "INR")
+        .appendQueryParameter("tn", "ContextBridge Pro $code")
+        .build()
+    try {
+        ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW, uri), "Pay with").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (e: ActivityNotFoundException) {
+        toast(ctx, "No UPI app found. Copy the UPI ID and pay from any UPI app.")
+    }
+}
+
+/** Opens an email to the support address with the install code filled in. */
+private fun emailForKey(ctx: Context, code: String) {
+    val subject = "ContextBridge Pro key request"
+    val body = "Install code: $code\n" +
+        "UPI reference number (12 digits): \n\n" +
+        "I paid \u20B9${BuildConfig.UPI_PRICE} to ${BuildConfig.UPI_ID}.\n" +
+        "(Leave the install code as it is. Your key is emailed back automatically.)"
+    val uri = Uri.parse("mailto:${BuildConfig.SUPPORT_EMAIL}?subject=${Uri.encode(subject)}&body=${Uri.encode(body)}")
+    val intent = Intent(Intent.ACTION_SENDTO, uri)
+        .putExtra(Intent.EXTRA_EMAIL, arrayOf(BuildConfig.SUPPORT_EMAIL))
+        .putExtra(Intent.EXTRA_SUBJECT, subject)
+        .putExtra(Intent.EXTRA_TEXT, body)
+    try { ctx.startActivity(intent) } catch (e: ActivityNotFoundException) {
+        copy(ctx, BuildConfig.SUPPORT_EMAIL)
+        toast(ctx, "No email app found. Address copied: ${BuildConfig.SUPPORT_EMAIL}")
+    }
+}
+
+private fun copy(ctx: Context, text: String) {
+    (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("ContextBridge", text))
 }

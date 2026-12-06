@@ -4,6 +4,7 @@
 ## Unreleased
 
 - Pro: max capture speed with high accuracy (standard capture is paced slightly).
+- Pro by UPI: pay from any UPI app and get the key by email automatically (Google Apps Script checks the payment); keys are signed and checked offline, and work only on the phone that requested them. An "Activate Pro" link opens the app and unlocks it.
 - Pro: color themes (Teal, Rose, Amber, Forest) and a pure black dark mode.
 - Pro: license keys are checked against refunds, chargebacks, disputes, ended subscriptions and a limit of 5 activations.
 - Unit tests for the license check.

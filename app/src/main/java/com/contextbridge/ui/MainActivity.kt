@@ -80,6 +80,9 @@ class MainActivity : ComponentActivity() {
             ACTION_LAST_CAPTURE -> TranscriptStore.all.value.firstOrNull()?.let { openRequest.value = it.id }
         }
         intent?.getLongExtra(EXTRA_TRANSCRIPT_ID, 0L)?.takeIf { it > 0 }?.let { openRequest.value = it }
+        // "Activate Pro" link from the key email: contextbridge://pro?key=CB1.xxx
+        intent?.data?.takeIf { it.scheme == "contextbridge" && it.host == "pro" }?.getQueryParameter("key")
+            ?.let { com.contextbridge.pro.Pro.pendingKey.value = it }
     }
 }
 
@@ -102,6 +105,8 @@ fun App(settings: SettingsStore, openRequest: MutableStateFlow<Long?>) {
     }
     val nav = remember(stack) { Nav(stack) }
     val request by openRequest.collectAsState()
+    val proKeyLink by com.contextbridge.pro.Pro.pendingKey.collectAsState()
+    LaunchedEffect(proKeyLink) { if (proKeyLink != null) nav.go("pro") }
     LaunchedEffect(request) {
         request?.let { id -> nav.reset("home"); nav.go("transcript/$id"); openRequest.value = null }
     }

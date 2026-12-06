@@ -1,6 +1,13 @@
 package com.contextbridge.pro
 
+import android.content.Context
+import android.provider.Settings
 import android.util.Log
+import java.security.KeyFactory
+import java.security.MessageDigest
+import java.security.Signature
+import java.security.spec.X509EncodedKeySpec
+import java.util.Base64
 import com.contextbridge.BuildConfig
 import com.contextbridge.settings.SettingsStore
 import kotlinx.coroutines.Dispatchers
@@ -17,14 +24,64 @@ import java.util.concurrent.TimeUnit
  * ContextBridge Pro: a one-time unlock.
  *
  * - Play build: included in the purchase price.
- * - GitHub build: a Gumroad license key, verified once when entered (only the key and product ID are
- *   sent, to Gumroad). After that the unlock is stored locally and works offline.
+ * - GitHub build, UPI: the buyer pays by UPI and emails the payment reference. A Google Apps Script
+ *   checks the payment and replies with a key signed for that install ("CB1.<signature>"). The app
+ *   checks the signature offline with the public key; nothing is sent anywhere.
+ * - GitHub build, Gumroad: a Gumroad license key, verified once when entered (only the key and
+ *   product ID are sent, to Gumroad). After that the unlock is stored locally and works offline.
  *
  * The source is open, so this is an honor system that makes paying easy, not DRM.
  */
 object Pro {
     /** Whether Pro exists in this build at all. GitHub builds without a Gumroad product show no Pro UI. */
-    val available: Boolean get() = BuildConfig.PRO_INCLUDED || BuildConfig.GUMROAD_PRODUCT_ID.isNotBlank()
+    val available: Boolean get() = BuildConfig.PRO_INCLUDED || BuildConfig.GUMROAD_PRODUCT_ID.isNotBlank() || upiAvailable
+
+    /** UPI purchase is configured: a UPI ID, a support mailbox for key requests and the public key. */
+    val upiAvailable: Boolean
+        get() = BuildConfig.UPI_ID.isNotBlank() && BuildConfig.SUPPORT_EMAIL.isNotBlank() && BuildConfig.LICENSE_PUBLIC_KEY.isNotBlank()
+
+    /** Set by an "Activate Pro" link; the Pro screen picks it up and activates it. */
+    val pendingKey = MutableStateFlow<String?>(null)
+
+    private const val KEY_PREFIX = "CB1."
+    private const val CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" // no I, O, 0, 1
+
+    /**
+     * A code for this install, shown to the buyer and put in their key request. Derived from the
+     * app-scoped Android ID, so it survives reinstalls on the same phone (the emailed key keeps working)
+     * but differs per phone. Only a hash is shown, never the ID itself.
+     */
+    fun installCode(context: Context): String {
+        val id = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: "unknown"
+        return codeFor(id)
+    }
+
+    fun codeFor(seed: String): String {
+        val hash = MessageDigest.getInstance("SHA-256").digest("contextbridge-install:$seed".toByteArray())
+        val chars = (0 until 10).map { i ->
+            val bit = i * 5
+            val v = (((hash[bit / 8].toInt() and 0xFF) shl 8) or (hash[bit / 8 + 1].toInt() and 0xFF)) shr (11 - bit % 8) and 31
+            CODE_ALPHABET[v]
+        }.joinToString("")
+        return chars.take(5) + "-" + chars.drop(5)
+    }
+
+    /** True if [key] is a valid signed key for install [code] (checked with [publicKeyB64], offline). */
+    fun verifySigned(publicKeyB64: String, code: String, key: String): Boolean = runCatching {
+        val sig = Base64.getUrlDecoder().decode(key.trim().removePrefix(KEY_PREFIX))
+        val pub = KeyFactory.getInstance("RSA").generatePublic(X509EncodedKeySpec(Base64.getDecoder().decode(publicKeyB64)))
+        Signature.getInstance("SHA256withRSA").run {
+            initVerify(pub)
+            update("CB1|$code".toByteArray())
+            verify(sig)
+        }
+    }.getOrDefault(false)
+
+    /** Pulls a key out of pasted text or a link (…#key=CB1.xxx / …?key=CB1.xxx). */
+    fun extractKey(text: String): String {
+        val t = text.trim()
+        return Regex("""CB1\.[A-Za-z0-9_-]{100,}""").find(t)?.value ?: t
+    }
 
     private val _unlocked = MutableStateFlow(BuildConfig.PRO_INCLUDED)
     val unlocked: StateFlow<Boolean> = _unlocked
@@ -37,6 +94,12 @@ object Pro {
     private const val MAX_ACTIVATIONS = 5
 
     private val client = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
+
+    private fun unlock(settings: SettingsStore, license: String) {
+        settings.proKey = license
+        settings.proUnlocked = true
+        _unlocked.value = true
+    }
 
     /** Reads Gumroad's verify reply. Returns null if the license is good, otherwise a message for the user. */
     fun checkReply(body: String): String? {
@@ -56,9 +119,15 @@ object Pro {
     }
 
     /** Checks [key] with Gumroad. Returns null on success, otherwise a message for the user. */
-    suspend fun activate(settings: SettingsStore, key: String): String? = withContext(Dispatchers.IO) {
-        val license = key.trim()
+    suspend fun activate(settings: SettingsStore, key: String, installCode: String): String? = withContext(Dispatchers.IO) {
+        val license = extractKey(key)
         if (license.isEmpty()) return@withContext "Enter your license key."
+        if (license.startsWith(KEY_PREFIX)) {
+            return@withContext if (BuildConfig.LICENSE_PUBLIC_KEY.isNotBlank() && verifySigned(BuildConfig.LICENSE_PUBLIC_KEY, installCode, license)) {
+                unlock(settings, license); null
+            } else "This key is not valid for this phone. Keys work only on the phone whose install code was in the request."
+        }
+        if (BuildConfig.GUMROAD_PRODUCT_ID.isBlank()) return@withContext "That doesn't look like a ContextBridge key. Paste the whole key from the email."
         val body = FormBody.Builder()
             .add("product_id", BuildConfig.GUMROAD_PRODUCT_ID)
             .add("license_key", license)
@@ -66,12 +135,7 @@ object Pro {
         val request = Request.Builder().url("https://api.gumroad.com/v2/licenses/verify").post(body).build()
         try {
             client.newCall(request).execute().use { resp ->
-                checkReply(resp.body?.string().orEmpty()) ?: run {
-                    settings.proKey = license
-                    settings.proUnlocked = true
-                    _unlocked.value = true
-                    null
-                }
+                checkReply(resp.body?.string().orEmpty()) ?: run { unlock(settings, license); null }
             }
         } catch (e: Exception) {
             Log.w("CtxBridge", "License check failed", e)

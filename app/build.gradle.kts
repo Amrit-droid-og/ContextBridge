@@ -30,6 +30,10 @@ android {
             buildConfigField("String", "GUMROAD_PRODUCT_ID", "\"${prop("contextbridge.gumroadProductId")}\"")
             buildConfigField("String", "GUMROAD_URL", "\"${prop("contextbridge.gumroadUrl")}\"")
             buildConfigField("String", "DONATE_URL", "\"${prop("contextbridge.donateUrl")}\"")
+            buildConfigField("String", "UPI_ID", "\"${prop("contextbridge.upiId")}\"")
+            buildConfigField("String", "UPI_PRICE", "\"${prop("contextbridge.upiPrice")}\"")
+            buildConfigField("String", "SUPPORT_EMAIL", "\"${prop("contextbridge.supportEmail")}\"")
+            buildConfigField("String", "LICENSE_PUBLIC_KEY", "\"${prop("contextbridge.licensePublicKey")}\"")
         }
         create("play") {
             dimension = "distribution"
@@ -37,6 +41,10 @@ android {
             buildConfigField("String", "GUMROAD_PRODUCT_ID", "\"\"")
             buildConfigField("String", "GUMROAD_URL", "\"\"")
             buildConfigField("String", "DONATE_URL", "\"\"")
+            buildConfigField("String", "UPI_ID", "\"\"")
+            buildConfigField("String", "UPI_PRICE", "\"\"")
+            buildConfigField("String", "SUPPORT_EMAIL", "\"\"")
+            buildConfigField("String", "LICENSE_PUBLIC_KEY", "\"\"")
         }
     }
 

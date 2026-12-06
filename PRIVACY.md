@@ -35,6 +35,8 @@ Those providers' and apps' own privacy policies apply to what you send them. Con
 
 ## Pro license (GitHub version)
 
+**Buying with UPI:** your payment goes from your UPI app to the developer's UPI ID; ContextBridge does not see it. To get a key you email the support address your install code (a short code derived from an app-specific ID; it does not identify you) and your UPI reference number. The reply contains a key that the app checks offline; activating it sends nothing.
+
 If you activate ContextBridge Pro with a license key, the key and the product ID are sent once to Gumroad (the store that sold it) to check the purchase. Nothing else is sent, and nothing about your captures. The result is stored on your phone. The Google Play version includes Pro and needs no key.
 
 ## Permissions
