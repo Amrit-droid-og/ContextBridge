@@ -5,7 +5,7 @@ gateway; a free Google Apps Script does the work inside your Gmail.
 
 ## How it works
 
-1. In the app, the buyer taps **Pay ₹99 with UPI** and pays `amritpanda@famm`.
+1. In the app, the buyer taps **Pay ₹29 with UPI** and pays `amritpanda@fam`.
 2. Most UPI apps report the payment back with its reference number. The app then asks the script's web
    address for the key every 15 seconds and **Pro unlocks by itself**, usually within a minute.
 3. If the UPI app doesn't report back, the buyer types the reference number and taps **Unlock Pro**, or uses
@@ -13,7 +13,7 @@ gateway; a free Google Apps Script does the work inside your Gmail.
    they add the 12-digit **UPI reference number** (UTR) from their receipt and send it.
 4. For email requests, every 5 minutes the script in your Gmail:
    - reads new requests,
-   - finds FamApp's "You received ₹… in your FamX account" email of at least ₹99 for that payment (by the
+   - finds FamApp's "You received ₹… in your FamX account" email of at least ₹29 for that payment (by the
      reference number, or the install code in the UPI note, or, if FamApp's emails carry neither, the time of
      payment) and checks it really came from FamApp (DKIM signature), so a faked email can't unlock Pro,
    - makes sure the reference number was not already used for another phone,
@@ -70,14 +70,14 @@ lost, new keys won't match the released app.
 
 ### 5. Test with a real payment
 
-Pay ₹99 to `amritpanda@famm` from another UPI app or a friend's phone, tap **Email me my key** in the app,
+Pay ₹29 to `amritpanda@fam` from another UPI app or a friend's phone, tap **Email me my key** in the app,
 add the reference number and send. Within about 5 minutes the reply arrives; tap **Activate Pro**.
 
 ## Security
 
 - **Keys:** RSA-2048 signatures over the install code. The app holds only the public key and re-checks the key
   offline every time it starts, so editing the app's settings can't unlock Pro.
-- **Payments:** only FamApp emails that passed DKIM for FamApp's own domain count, at least ₹99, from the last
+- **Payments:** only FamApp emails that passed DKIM for FamApp's own domain count, at least ₹29, from the last
   30 days. Each payment and each reference number unlocks one phone (with a lock against two requests at once).
 - **Rate limits:** 60 requests per 10 minutes per install code and per reference number.
 - **Rotating the key** (if it may have leaked): generate a new one (`openssl genpkey -algorithm RSA -pkeyopt

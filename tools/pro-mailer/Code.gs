@@ -22,7 +22,7 @@
  * Setup: docs/PRO_EMAIL_SETUP.md.
  */
 
-const PRICE = 99;
+const PRICE = 29;
 const PAYMENT_SUBJECT = 'in your FamX account';
 const SENDER_PATTERN = /(^|\.)(fam|trio)[\w-]*\.[a-z.]+$/i; // FamApp's sending domain must look like this
 const REQUEST_SUBJECT = 'ContextBridge Pro key request';

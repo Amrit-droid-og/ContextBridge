@@ -121,6 +121,7 @@ class CaptureService : AccessibilityService() {
                 DEBUG_RESET_PRO -> {
                     // Debug builds only: lock Pro again to test buying it.
                     SettingsStore(this@CaptureService).run { proUnlocked = false; proKey = "" }
+                    getSharedPreferences("pro_backup", MODE_PRIVATE).edit().clear().apply()
                     prefs.pendingRef = ""
                     Pro.init(this@CaptureService, SettingsStore(this@CaptureService))
                     Log.i(TAG, "Pro reset for testing")

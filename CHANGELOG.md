@@ -1,6 +1,13 @@
 # Changelog
 
 
+## 0.4.1 (2026-12-06)
+
+- Fixed the UPI ID used for Pro payments: it is amritpanda@fam (0.4.0 showed amritpanda@famm; please update before buying).
+- Pro now costs ₹29 (one-time). Anyone who already has Pro keeps it; payments of ₹99 made for 0.4.0 still unlock it.
+- Pro survives the app's encrypted storage being reset (for example after a backup restore): a copy of the key, which works only on that phone, restores it.
+- The app can trust more than one signing key, so changing keys later can't break keys already sold.
+
 ## 0.4.0 (2026-12-06)
 
 **ContextBridge Pro**, a one-time ₹99 unlock ([guide](docs/PRO.md)):

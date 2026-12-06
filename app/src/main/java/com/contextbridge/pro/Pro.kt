@@ -125,16 +125,23 @@ object Pro {
         return chars.take(5) + "-" + chars.drop(5)
     }
 
-    /** True if [key] is a valid signed key for install [code] (checked with [publicKeyB64], offline). */
-    fun verifySigned(publicKeyB64: String, code: String, key: String): Boolean = runCatching {
-        val sig = Base64.getUrlDecoder().decode(key.trim().removePrefix(KEY_PREFIX))
-        val pub = KeyFactory.getInstance("RSA").generatePublic(X509EncodedKeySpec(Base64.getDecoder().decode(publicKeyB64)))
-        Signature.getInstance("SHA256withRSA").run {
-            initVerify(pub)
-            update("CB1|$code".toByteArray())
-            verify(sig)
+    /**
+     * True if [key] is a valid signed key for install [code], checked offline. [publicKeysB64] may list
+     * several keys separated by commas, so the signing key can change without breaking keys already sold.
+     */
+    fun verifySigned(publicKeysB64: String, code: String, key: String): Boolean {
+        val sig = runCatching { Base64.getUrlDecoder().decode(key.trim().removePrefix(KEY_PREFIX)) }.getOrNull() ?: return false
+        return publicKeysB64.split(',').map(String::trim).filter(String::isNotEmpty).any { pubB64 ->
+            runCatching {
+                val pub = KeyFactory.getInstance("RSA").generatePublic(X509EncodedKeySpec(Base64.getDecoder().decode(pubB64)))
+                Signature.getInstance("SHA256withRSA").run {
+                    initVerify(pub)
+                    update("CB1|$code".toByteArray())
+                    verify(sig)
+                }
+            }.getOrDefault(false)
         }
-    }.getOrDefault(false)
+    }
 
     /** Pulls a key out of pasted text or a link (…#key=CB1.xxx / …?key=CB1.xxx). */
     fun extractKey(text: String): String {
@@ -150,16 +157,32 @@ object Pro {
      * the stored "unlocked" flag by hand does nothing without a valid key for this phone.
      */
     fun init(context: Context, settings: SettingsStore) {
+        if (BuildConfig.PRO_INCLUDED) { _unlocked.value = true; return }
+        val code = installCode(context)
+        val backup = backupPrefs(context)
         val key = settings.proKey
-        val ok = when {
-            BuildConfig.PRO_INCLUDED -> true
+        var ok = when {
             !settings.proUnlocked -> false
-            key.startsWith(KEY_PREFIX) -> verifySigned(BuildConfig.LICENSE_PUBLIC_KEY, installCode(context), key)
+            key.startsWith(KEY_PREFIX) -> verifySigned(BuildConfig.LICENSE_PUBLIC_KEY, code, key)
             else -> key.isNotBlank() && BuildConfig.GUMROAD_PRODUCT_ID.isNotBlank() // Gumroad keys were checked online
         }
-        if (!ok && settings.proUnlocked) settings.proUnlocked = false
+        if (ok && key.startsWith(KEY_PREFIX)) {
+            // Keep a plain copy (useless on any other phone), so Pro survives losing the encrypted store.
+            if (backup.getString(BACKUP_KEY, null) != key) backup.edit().putString(BACKUP_KEY, key).apply()
+        } else if (!ok) {
+            // Encrypted store lost or reset (restore, Keystore problem): bring Pro back from the copy.
+            val saved = backup.getString(BACKUP_KEY, null).orEmpty()
+            if (saved.startsWith(KEY_PREFIX) && verifySigned(BuildConfig.LICENSE_PUBLIC_KEY, code, saved)) {
+                settings.proKey = saved
+                ok = true
+            }
+        }
+        if (settings.proUnlocked != ok) settings.proUnlocked = ok
         _unlocked.value = ok
     }
+
+    private const val BACKUP_KEY = "pro_key"
+    private fun backupPrefs(context: Context) = context.getSharedPreferences("pro_backup", Context.MODE_PRIVATE)
 
     /** Activations allowed per key (each reinstall counts as one). */
     private const val MAX_ACTIVATIONS = 5
@@ -190,12 +213,13 @@ object Pro {
     }
 
     /** Checks [key] with Gumroad. Returns null on success, otherwise a message for the user. */
-    suspend fun activate(settings: SettingsStore, key: String, installCode: String): String? = withContext(Dispatchers.IO) {
+    suspend fun activate(context: Context, settings: SettingsStore, key: String): String? = withContext(Dispatchers.IO) {
+        val installCode = installCode(context)
         val license = extractKey(key)
         if (license.isEmpty()) return@withContext "Enter your license key."
         if (license.startsWith(KEY_PREFIX)) {
             return@withContext if (BuildConfig.LICENSE_PUBLIC_KEY.isNotBlank() && verifySigned(BuildConfig.LICENSE_PUBLIC_KEY, installCode, license)) {
-                unlock(settings, license); null
+                unlock(settings, license); backupPrefs(context).edit().putString(BACKUP_KEY, license).apply(); null
             } else "This key is not valid for this phone. Keys work only on the phone whose install code was in the request."
         }
         if (BuildConfig.GUMROAD_PRODUCT_ID.isBlank()) return@withContext "That doesn't look like a ContextBridge key. Paste the whole key from the email."

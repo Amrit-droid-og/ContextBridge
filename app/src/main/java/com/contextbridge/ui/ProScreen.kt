@@ -62,7 +62,7 @@ import kotlinx.coroutines.launch
 /** Brand gradient used by the Pro banner and header, independent of the chosen accent. */
 val ProGradient = Brush.linearGradient(listOf(Color(0xFF4F46E5), Color(0xFF7C3AED), Color(0xFF0D9488)))
 
-private val PRICE get() = "₹${BuildConfig.UPI_PRICE.ifBlank { "99" }}"
+private val PRICE get() = "₹${BuildConfig.UPI_PRICE.ifBlank { "29" }}"
 
 private val benefits = listOf(
     "Max speed" to "Unlock the max capture speed possible, with high accuracy",
@@ -111,7 +111,7 @@ fun ProScreen(settings: SettingsStore, nav: Nav) {
     fun activate(k: String) {
         busy = true
         scope.launch {
-            message = Pro.activate(settings, k, code)
+            message = Pro.activate(ctx, settings, k)
             busy = false
             if (message == null) { prefs.pendingRef = ""; toast(ctx, "Pro unlocked. Enjoy!") }
         }

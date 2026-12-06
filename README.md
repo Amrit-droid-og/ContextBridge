@@ -147,7 +147,7 @@ flowchart LR
 
 Capturing chats and writing handoff prompts are free, with no ads.
 
-- **ContextBridge Pro** (one-time ₹99, no subscription): max capture speed with high accuracy, color themes and a pure black dark mode, handoff styles (Concise, Detailed, Code-focused), custom instructions for every prompt, and export all captures. Tap **Get Pro** in the app and pay with any UPI app; Pro unlocks by itself in about a minute. See the [Pro guide](docs/PRO.md) for how it works, where to find your UPI reference number, and help.
+- **ContextBridge Pro** (one-time ₹29, no subscription): max capture speed with high accuracy, color themes and a pure black dark mode, handoff styles (Concise, Detailed, Code-focused), custom instructions for every prompt, and export all captures. Tap **Get Pro** in the app and pay with any UPI app; Pro unlocks by itself in about a minute. See the [Pro guide](docs/PRO.md) for how it works, where to find your UPI reference number, and help.
 
 ## Contribute
 

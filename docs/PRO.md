@@ -1,6 +1,6 @@
 # ContextBridge Pro
 
-Capturing chats and writing handoff prompts are free forever. **Pro** is a one-time ₹99 unlock for people who
+Capturing chats and writing handoff prompts are free forever. **Pro** is a one-time ₹29 unlock for people who
 use ContextBridge a lot. No subscription, no account, no ads.
 
 ## What you get
@@ -16,9 +16,9 @@ use ContextBridge a lot. No subscription, no account, no ads.
 
 ## How to buy (India, UPI)
 
-1. Open ContextBridge and tap **Get Pro · ₹99** on the home screen (or Settings → ContextBridge Pro).
-2. Tap **Pay ₹99 with UPI**. Your UPI app (GPay, PhonePe, Paytm, BHIM, FamApp…) opens with everything filled in.
-   Check the amount and that the payee is **amritpanda@famm**, then pay.
+1. Open ContextBridge and tap **Get Pro · ₹29** on the home screen (or Settings → ContextBridge Pro).
+2. Tap **Pay ₹29 with UPI**. Your UPI app (GPay, PhonePe, Paytm, BHIM, FamApp…) opens with everything filled in.
+   Check the amount and that the payee is **amritpanda@fam**, then pay.
 3. Come back to ContextBridge. It shows **Confirming your payment...** and Pro unlocks by itself, usually in
    under a minute.
 
@@ -54,7 +54,7 @@ bottom of the Pro screen.
 **It keeps saying "Confirming your payment...".** Confirming a payment can take a few minutes. You can leave the screen; it keeps trying for 10 minutes and you can tap **Unlock Pro** again later.
 If 6 hours pass, email us with the reference number.
 
-**I paid the wrong amount.** Pro needs at least ₹99 in one payment. Email us and we'll sort it out.
+**I paid the wrong amount.** Pro needs at least ₹29 in one payment. Email us and we'll sort it out.
 
 **Something went wrong with a payment?** Email us with the reference number and we'll sort it out.
 

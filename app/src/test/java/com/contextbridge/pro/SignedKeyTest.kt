@@ -46,4 +46,18 @@ class SignedKeyTest {
         assertEquals(k, Pro.extractKey("https://amrit-droid-og.github.io/ContextBridge/activate.html#key=$k"))
         assertEquals(k, Pro.extractKey("  Your key: $k  \n"))
     }
+
+    @Test fun keySignedByOlderTrustedKeyStillWorks() {
+        val newer = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.genKeyPair()
+        val newerPub = Base64.getEncoder().encodeToString(newer.public.encoded)
+        // App ships "newer,older": a key sold under the older one keeps working.
+        assertTrue(Pro.verifySigned("$newerPub, $pub", "ABCDE-FGHJK", sign("ABCDE-FGHJK")))
+        // ...but not once the older key is dropped from the list.
+        assertFalse(Pro.verifySigned(newerPub, "ABCDE-FGHJK", sign("ABCDE-FGHJK")))
+    }
+
+    @Test fun brokenEntriesInKeyListAreIgnored() =
+        assertTrue(Pro.verifySigned("not-base64!!,,$pub", "ABCDE-FGHJK", sign("ABCDE-FGHJK")))
+
+    @Test fun garbageKeyIsRejected() = assertFalse(Pro.verifySigned(pub, "ABCDE-FGHJK", "CB1.%%%"))
 }
