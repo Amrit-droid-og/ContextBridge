@@ -1,6 +1,11 @@
 # Changelog
 
 
+## 0.6.0 (2026-12-06)
+
+- Updates are required and easy: when a new version is out, the app shows "Update required" and downloads and installs it by itself (the first time, allow ContextBridge to install apps, then tap Update). Later updates install on their own on Android 12 and newer.
+- Smoother on high refresh rate screens: the app and the floating button use your display's highest refresh rate (120 Hz and up).
+
 ## 0.5.0 (2026-12-06)
 
 - Select captures on the home screen: long-press one, then tap others or slide your finger over them (like a photo gallery). Delete the selection in one go, or tap All.

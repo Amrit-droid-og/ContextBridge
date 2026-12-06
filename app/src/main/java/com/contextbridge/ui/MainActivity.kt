@@ -1,7 +1,12 @@
 package com.contextbridge.ui
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import androidx.lifecycle.lifecycleScope
+import com.contextbridge.BuildConfig
+import com.contextbridge.update.Updater
+import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -40,6 +45,8 @@ class MainActivity : ComponentActivity() {
         TranscriptStore.init(this)
         AppPrefs(this).let { UiSignals.theme.value = it.theme; UiSignals.accent.value = it.accent; UiSignals.amoled.value = it.amoled }
         com.contextbridge.pro.Pro.init(this, settings)
+        Updater.init(this)
+        preferHighRefreshRate(window, if (Build.VERSION.SDK_INT >= 30) display else @Suppress("DEPRECATION") windowManager.defaultDisplay)
         handleIntent(intent)
         setContent {
             val theme by UiSignals.theme.collectAsState()
@@ -48,7 +55,9 @@ class MainActivity : ComponentActivity() {
             val pro by com.contextbridge.pro.Pro.unlocked.collectAsState()
             // Pro looks fall back to the default if Pro is not active.
             ContextBridgeTheme(theme, accent.takeIf { pro || !it.pro } ?: com.contextbridge.settings.AccentTheme.INDIGO, amoled && pro) {
-                App(settings, openRequest)
+                val update by Updater.state.collectAsState()
+                // A newer version is out: nothing else can be used until it is installed.
+                if (update != Updater.State.Idle) UpdateScreen(update) else App(settings, openRequest)
             }
         }
     }
@@ -62,6 +71,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         UiSignals.resumeTick.value++
         CaptureService.instance?.setAppInFront(true)
+        lifecycleScope.launch { Updater.check(this@MainActivity) }
     }
 
     override fun onPause() {
@@ -70,6 +80,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
+        // Debug builds only: test updates against a local server (adb shell am start ... --es update_base http://127.0.0.1:8765).
+        if (BuildConfig.DEBUG) intent?.getStringExtra("update_base")?.let { Updater.setDebugBase(this, it.ifBlank { null }) }
         when (intent?.action) {
             // App-icon shortcuts.
             ACTION_SHOW_BUTTON -> {

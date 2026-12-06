@@ -88,6 +88,7 @@ Tested on a Realme RMX5110 (Android 17). Reports from other devices are very wel
 - **Stop and keep / Resume:** stop a capture at any point and keep what was read; resume later to read further back.
 - **Capture limits:** the whole chat, only the last 10/20/50/100 messages, or back to a keyword.
 - **Quick access:** Quick Settings tile and app-icon shortcuts for the capture button; it remembers where you put it.
+- **Always up to date:** when a new version is out, the app downloads and installs it by itself (Android asks once; later updates install on their own on Android 12+).
 - **Find things fast:** filter captures by words, by AI app and by date, search inside a capture, rename captures.
 - **Edit before handing off:** long-press a message to copy it or remove it.
 - **Hands-off capture:** jumps to the newest message, keeps the screen on, buzzes when done, can open the result automatically.

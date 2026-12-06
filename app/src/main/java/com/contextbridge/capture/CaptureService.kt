@@ -1,5 +1,6 @@
 package com.contextbridge.capture
 
+import com.contextbridge.ui.preferHighRefreshRate
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
@@ -198,6 +199,7 @@ class CaptureService : AccessibilityService() {
             gravity = Gravity.TOP or Gravity.END
             x = prefs.overlayX.takeIf { it >= 0 } ?: dp(8)
             y = prefs.overlayY.takeIf { it >= 0 } ?: dp(120)
+            preferHighRefreshRate(getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(android.view.Display.DEFAULT_DISPLAY))
         }
         overlayParams = lp
 
@@ -336,6 +338,12 @@ class CaptureService : AccessibilityService() {
     /** [resume] continues the last stopped capture upward and updates the same saved capture. */
     private fun startCapture(resume: Boolean = false) {
         if (job?.isActive == true) return
+        if (com.contextbridge.update.Updater.required(this)) {
+            // A required update is out: send the user to the app, which installs it.
+            android.widget.Toast.makeText(this, "Update ContextBridge to keep capturing", android.widget.Toast.LENGTH_LONG).show()
+            startActivity(Intent(this, com.contextbridge.ui.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
         job = scope.launch { runCapture(resume && canResume) }
     }
 

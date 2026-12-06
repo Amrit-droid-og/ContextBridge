@@ -14,8 +14,8 @@ android {
         applicationId = "com.contextbridge"
         minSdk = 26
         targetSdk = 34
-        versionCode = 6
-        versionName = "0.5.0"
+        versionCode = 7
+        versionName = "0.6.0"
     }
 
     // Two distributions. "github": free build from GitHub Releases, Pro is a one-time license key
@@ -27,6 +27,7 @@ android {
         create("github") {
             dimension = "distribution"
             buildConfigField("boolean", "PRO_INCLUDED", "false")
+            buildConfigField("boolean", "SELF_UPDATE", "true")
             buildConfigField("String", "GUMROAD_PRODUCT_ID", "\"${prop("contextbridge.gumroadProductId")}\"")
             buildConfigField("String", "GUMROAD_URL", "\"${prop("contextbridge.gumroadUrl")}\"")
             buildConfigField("String", "DONATE_URL", "\"${prop("contextbridge.donateUrl")}\"")
@@ -39,6 +40,7 @@ android {
         create("play") {
             dimension = "distribution"
             buildConfigField("boolean", "PRO_INCLUDED", "true")
+            buildConfigField("boolean", "SELF_UPDATE", "false") // Play updates the app itself
             buildConfigField("String", "GUMROAD_PRODUCT_ID", "\"\"")
             buildConfigField("String", "GUMROAD_URL", "\"\"")
             buildConfigField("String", "DONATE_URL", "\"\"")
