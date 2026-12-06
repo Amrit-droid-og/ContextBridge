@@ -52,6 +52,11 @@ class AppPrefs(context: Context) {
         get() = p.getBoolean("amoled", false)
         set(v) = p.edit().putBoolean("amoled", v).apply()
 
+    /** UPI reference number of a payment still waiting for its Pro key. */
+    var pendingRef: String
+        get() = p.getString("pending_ref", "").orEmpty()
+        set(v) = p.edit().putString("pending_ref", v).apply()
+
     var theme: ThemeMode
         get() = runCatching { ThemeMode.valueOf(p.getString("theme", null)!!) }.getOrDefault(ThemeMode.SYSTEM)
         set(v) = p.edit().putString("theme", v.name).apply()

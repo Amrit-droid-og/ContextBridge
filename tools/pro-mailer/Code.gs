@@ -9,6 +9,9 @@
  *   3. makes sure the reference number has not been used for another install,
  *   4. replies with a key signed for that install.
  *
+ * It is also deployed as a web app: the app calls it with ?code=&ref= right after payment and gets
+ * the key back at once, so most buyers never need to send an email.
+ *
  * Setup: see docs/PRO_EMAIL_SETUP.md. Script properties (Project Settings → Script properties):
  *   PRIVATE_KEY    the base64 lines of license-private.pem, without the BEGIN/END lines
  *   FAMAPP_DOMAIN  the domain FamApp's emails come from, e.g. famapp.in
@@ -40,16 +43,13 @@ function processRequests() {
       continue;
     }
 
-    const usedBy = props.getProperty('ref_' + req.ref);
-    if (usedBy && usedBy !== req.code) {
-      reply(thread, 'This UPI reference number (' + req.ref + ') was already used to activate another phone. ' +
-        'If you think this is a mistake, reply to this email.');
+    const result = check(req.code, req.ref);
+    if (result.status === 'error') {
+      reply(thread, result.message + '\n\nIf you think this is a mistake, reply to this email.');
       thread.addLabel(done);
       continue;
     }
-
-    if (usedBy === req.code || findPayment(req.ref, domain, price)) {
-      props.setProperty('ref_' + req.ref, req.code);
+    if (result.status === 'ok') {
       sendKey(thread, req.code);
       thread.addLabel(done);
       continue;
@@ -64,6 +64,45 @@ function processRequests() {
     }
     // otherwise: FamApp's email may not have arrived yet; try again on the next run
   }
+}
+
+/**
+ * Checks a purchase: {status: 'ok', key} if the payment is found and the reference number is free (or
+ * already belongs to this install), {status: 'error', message} if it belongs to another install,
+ * {status: 'pending'} if FamApp's email hasn't arrived (yet).
+ */
+function check(code, ref) {
+  const props = PropertiesService.getScriptProperties();
+  const domain = (props.getProperty('FAMAPP_DOMAIN') || '').trim();
+  const price = Number(props.getProperty('PRICE') || '99');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const usedBy = props.getProperty('ref_' + ref);
+    if (usedBy && usedBy !== code) {
+      return { status: 'error', message: 'This UPI reference number (' + ref + ') was already used to activate another phone.' };
+    }
+    if (usedBy === code || findPayment(ref, domain, price)) {
+      props.setProperty('ref_' + ref, code);
+      return { status: 'ok', key: makeKey(code) };
+    }
+    return { status: 'pending' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Web app endpoint used by the app: GET ?code=XXXXX-XXXXX&ref=123456789012 */
+function doGet(e) {
+  const code = String((e && e.parameter.code) || '').toUpperCase();
+  const ref = String((e && e.parameter.ref) || '').replace(/\D/g, '');
+  let out;
+  if (!/^[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5}$/.test(code) || !/^\d{12}$/.test(ref)) {
+    out = { status: 'error', message: 'Enter the 12-digit UPI reference number from your payment receipt.' };
+  } else {
+    try { out = check(code, ref); } catch (err) { out = { status: 'pending' }; }
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
 /** Install code (XXXXX-XXXXX) and 12-digit UPI reference number from a request email. */

@@ -5,16 +5,19 @@ gateway; a free Google Apps Script does the work inside your Gmail.
 
 ## How it works
 
-1. In the app, the buyer taps **Pay with UPI** and pays ₹99 to `amritpanda@famm`.
-2. They tap **Email me my key**. An email to the support address opens with their **install code** filled in;
+1. In the app, the buyer taps **Pay ₹99 with UPI** and pays `amritpanda@famm`.
+2. Most UPI apps report the payment back with its reference number. The app then asks the script's web
+   address for the key every 15 seconds and **Pro unlocks by itself**, usually within a minute.
+3. If the UPI app doesn't report back, the buyer types the reference number and taps **Unlock Pro**, or uses
+   **Email me my key**. An email to the support address opens with their **install code** filled in;
    they add the 12-digit **UPI reference number** (UTR) from their receipt and send it.
-3. Every 5 minutes the script in your Gmail:
+4. For email requests, every 5 minutes the script in your Gmail:
    - reads new requests,
    - finds FamApp's "payment received" email with that reference number and an amount of at least ₹99,
      and checks it really came from FamApp (DKIM signature), so a faked email can't unlock Pro,
    - makes sure the reference number was not already used for another phone,
    - replies with a key signed for that install, plus an **Activate Pro** button.
-4. The buyer taps **Activate Pro**; ContextBridge opens and unlocks. The app checks the key offline.
+5. The buyer taps **Activate Pro**; ContextBridge opens and unlocks. The app checks the key offline.
 
 Keys are signed with a private key that only the script holds. The app contains just the public key, so nobody
 can make keys from the open source code. A key works only on the phone whose install code was in the request
@@ -58,7 +61,11 @@ released app.
 
 ### 5. Turn it on
 
-Choose **setup** → **Run**. From now on `processRequests` runs every 5 minutes.
+1. Choose **setup** → **Run**. From now on `processRequests` answers email requests every 5 minutes.
+2. **Deploy → New deployment** → type **Web app** → Execute as **Me**, Who has access **Anyone** → **Deploy**.
+3. Copy the **Web app URL** (`https://script.google.com/macros/s/.../exec`) and put it in `gradle.properties`
+   as `contextbridge.keyServiceUrl`. This is what lets the app unlock by itself right after payment.
+   (After changing the code later, use **Deploy → Manage deployments → Edit → New version** so the URL stays the same.)
 
 ### 6. Test with a real payment
 

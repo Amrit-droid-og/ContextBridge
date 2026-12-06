@@ -1,6 +1,8 @@
 package com.contextbridge.pro
 
 import android.content.Context
+import android.content.Intent
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import android.provider.Settings
 import android.util.Log
 import java.security.KeyFactory
@@ -38,7 +40,64 @@ object Pro {
 
     /** UPI purchase is configured: a UPI ID, a support mailbox for key requests and the public key. */
     val upiAvailable: Boolean
-        get() = BuildConfig.UPI_ID.isNotBlank() && BuildConfig.SUPPORT_EMAIL.isNotBlank() && BuildConfig.LICENSE_PUBLIC_KEY.isNotBlank()
+        get() = BuildConfig.UPI_ID.isNotBlank() && BuildConfig.LICENSE_PUBLIC_KEY.isNotBlank() &&
+            (BuildConfig.SUPPORT_EMAIL.isNotBlank() || keyServiceAvailable)
+
+    /** The Apps Script web app that confirms a payment and returns the key at once (no email needed). */
+    val keyServiceAvailable: Boolean get() = BuildConfig.KEY_SERVICE_URL.isNotBlank()
+
+    sealed interface KeyResult {
+        data class Key(val key: String) : KeyResult
+        data object Pending : KeyResult
+        data class Error(val message: String) : KeyResult
+    }
+
+    /**
+     * Asks the key service for this install's key. Sends only the install code and the UPI reference
+     * number. Pending means the payment email has not arrived yet; ask again a little later.
+     */
+    suspend fun requestKey(code: String, ref: String): KeyResult = withContext(Dispatchers.IO) {
+        val url = BuildConfig.KEY_SERVICE_URL.toHttpUrlOrNull()?.newBuilder()
+            ?.addQueryParameter("code", code)?.addQueryParameter("ref", ref)?.build()
+            ?: return@withContext KeyResult.Error("Key service is not set up.")
+        try {
+            client.newCall(Request.Builder().url(url).build()).execute().use { resp ->
+                val json = runCatching { JSONObject(resp.body?.string().orEmpty()) }.getOrNull() ?: return@use KeyResult.Pending
+                when (json.optString("status")) {
+                    "ok" -> json.optString("key").takeIf { it.startsWith(KEY_PREFIX) }?.let { KeyResult.Key(it) } ?: KeyResult.Pending
+                    "error" -> KeyResult.Error(json.optString("message").ifBlank { "The payment could not be confirmed." })
+                    else -> KeyResult.Pending
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("CtxBridge", "Key request failed", e)
+            KeyResult.Pending // offline for a moment; keep trying
+        }
+    }
+
+    data class UpiResult(val success: Boolean, val ref: String?, val raw: String)
+
+    /** Reads what the UPI app returned after a payment. */
+    fun parseUpiResult(data: Intent?): UpiResult {
+        val raw = data?.getStringExtra("response")
+            ?: data?.extras?.keySet()?.joinToString("&") { "$it=${data.extras?.get(it)}" }
+            ?: ""
+        return parseUpiResponse(raw)
+    }
+
+    /** "txnId=..&responseCode=00&Status=SUCCESS&txnRef=..&ApprovalRefNo=123456789012" → success and the 12-digit reference. */
+    fun parseUpiResponse(raw: String): UpiResult {
+        val fields = raw.split("&").mapNotNull { part ->
+            val i = part.indexOf('=')
+            if (i <= 0) null else part.substring(0, i).trim().lowercase() to part.substring(i + 1).trim()
+        }.toMap()
+        val status = fields["status"].orEmpty()
+        val success = status.equals("success", true) || (status.isBlank() && fields["responsecode"] == "00")
+        val ref = listOf("approvalrefno", "txnref", "txnid").firstNotNullOfOrNull { k ->
+            fields[k]?.filter(Char::isDigit)?.takeIf { it.length == 12 }
+        }
+        return UpiResult(success, ref, raw)
+    }
 
     /** Set by an "Activate Pro" link; the Pro screen picks it up and activates it. */
     val pendingKey = MutableStateFlow<String?>(null)

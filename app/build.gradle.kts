@@ -34,6 +34,7 @@ android {
             buildConfigField("String", "UPI_PRICE", "\"${prop("contextbridge.upiPrice")}\"")
             buildConfigField("String", "SUPPORT_EMAIL", "\"${prop("contextbridge.supportEmail")}\"")
             buildConfigField("String", "LICENSE_PUBLIC_KEY", "\"${prop("contextbridge.licensePublicKey")}\"")
+            buildConfigField("String", "KEY_SERVICE_URL", "\"${prop("contextbridge.keyServiceUrl")}\"")
         }
         create("play") {
             dimension = "distribution"
@@ -45,6 +46,7 @@ android {
             buildConfigField("String", "UPI_PRICE", "\"\"")
             buildConfigField("String", "SUPPORT_EMAIL", "\"\"")
             buildConfigField("String", "LICENSE_PUBLIC_KEY", "\"\"")
+            buildConfigField("String", "KEY_SERVICE_URL", "\"\"")
         }
     }
 

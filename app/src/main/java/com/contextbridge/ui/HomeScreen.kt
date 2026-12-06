@@ -96,6 +96,7 @@ fun HomeScreen(nav: Nav) {
                     }
                 }
             }
+            if (Pro.available && !proUnlocked) item { ProBanner { nav.go("pro") } }
             item {
                 Text("Your captures", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(top = 8.dp))
