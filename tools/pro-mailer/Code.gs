@@ -1,111 +1,170 @@
 /**
- * ContextBridge Pro key mailer (Google Apps Script).
+ * ContextBridge Pro key service (Google Apps Script).
  *
- * Runs every 5 minutes inside the Gmail account that receives both FamApp's "payment received"
- * emails and buyers' key requests. For each request it:
- *   1. reads the install code and the 12-digit UPI reference number,
- *   2. finds FamApp's email for that reference number (checked to really come from FamApp) with
- *      an amount of at least PRICE,
- *   3. makes sure the reference number has not been used for another install,
- *   4. replies with a key signed for that install.
+ * Runs in the Gmail account that receives FamApp's "You received ₹… in your FamX account" emails.
  *
- * It is also deployed as a web app: the app calls it with ?code=&ref= right after payment and gets
- * the key back at once, so most buyers never need to send an email.
+ * - Web app (doGet): the app calls ?code=<install code>&ref=<UPI reference number> right after the
+ *   buyer pays and gets the key back as soon as the payment email has arrived.
+ * - Email (processRequests, every 5 minutes): answers "ContextBridge Pro key request" emails the same way.
  *
- * Setup: see docs/PRO_EMAIL_SETUP.md. Script properties (Project Settings → Script properties):
- *   PRIVATE_KEY    the base64 lines of license-private.pem, without the BEGIN/END lines
- *   FAMAPP_DOMAIN  the domain FamApp's emails come from, e.g. famapp.in
- *   PRICE          99
+ * A payment counts only if the FamApp email passed DKIM for FamApp's own domain (so a faked email can't
+ * unlock Pro), is for at least PRICE, and has not been claimed by another phone. It is matched by the
+ * UPI reference number if FamApp's email contains it, else by the install code in the UPI note, else (if
+ * FamApp's emails carry no reference numbers at all) by time: the earliest unclaimed payment received
+ * shortly before the request.
+ *
+ * Setup: docs/PRO_EMAIL_SETUP.md. Paste the "ready" copy of this file made by make-ready.sh (it has the
+ * private key filled in), run setup(), then deploy as a web app.
  */
 
-const SUBJECT = 'ContextBridge Pro key request';
+const PRICE = 99;
+const EMBEDDED_PRIVATE_KEY = ''; // filled in by tools/pro-mailer/make-ready.sh; never commit a real key
+const PAYMENT_SUBJECT = 'in your FamX account';
+const SENDER_PATTERN = /(^|\.)(fam|trio)[\w-]*\.[a-z.]+$/i; // FamApp's sending domain must look like this
+const REQUEST_SUBJECT = 'ContextBridge Pro key request';
 const ACTIVATE_URL = 'https://amrit-droid-og.github.io/ContextBridge/activate.html#key=';
 const DONE_LABEL = 'ContextBridge/Pro done';
-const GIVE_UP_HOURS = 6; // reply "payment not found" after this long
+const GIVE_UP_HOURS = 6;          // email requests: reply "payment not found" after this long
+const TIME_MATCH_MINUTES = 30;    // time matching: payment may be this much older than the request
+
+// ---------------------------------------------------------------- web app
+
+/** GET ?code=XXXXX-XXXXX&ref=123456789012 → {status: ok, key} | {status: pending} | {status: error, message} */
+function doGet(e) {
+  const code = String((e && e.parameter.code) || '').toUpperCase();
+  const ref = String((e && e.parameter.ref) || '').replace(/\D/g, '');
+  let out;
+  if (!validCode(code) || !/^\d{12}$/.test(ref)) {
+    out = { status: 'error', message: 'Enter the 12-digit UPI reference number from your payment receipt.' };
+  } else {
+    try { out = check(code, ref, Date.now()); } catch (err) { console.error(err); out = { status: 'pending' }; }
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// ---------------------------------------------------------------- email requests
 
 function processRequests() {
-  const props = PropertiesService.getScriptProperties();
-  const domain = (props.getProperty('FAMAPP_DOMAIN') || '').trim();
-  const price = Number(props.getProperty('PRICE') || '99');
-  if (!domain || !props.getProperty('PRIVATE_KEY')) throw new Error('Set FAMAPP_DOMAIN and PRIVATE_KEY in Script properties');
   const done = GmailApp.getUserLabelByName(DONE_LABEL) || GmailApp.createLabel(DONE_LABEL);
-
-  const threads = GmailApp.search('subject:"' + SUBJECT + '" -label:"' + DONE_LABEL + '" newer_than:14d', 0, 30);
+  const threads = GmailApp.search('subject:"' + REQUEST_SUBJECT + '" -label:"' + DONE_LABEL + '" newer_than:14d', 0, 30);
   for (const thread of threads) {
     const msg = thread.getMessages()[0];
     const req = parseRequest(msg.getPlainBody());
-
     if (!req.code || !req.ref) {
-      reply(thread, 'We could not read your request.\n\nPlease open ContextBridge → Settings → ContextBridge Pro and tap ' +
-        '"Email me my key" so the install code is filled in, then add the 12-digit UPI reference number ' +
-        '(UTR) from your payment receipt.');
+      reply(thread, 'We could not read your request.\n\nPlease open ContextBridge → Settings → ContextBridge Pro, enter the ' +
+        '12-digit UPI reference number (UTR) from your payment receipt and tap the button there.');
       thread.addLabel(done);
       continue;
     }
-
-    const result = check(req.code, req.ref);
-    if (result.status === 'error') {
+    const result = check(req.code, req.ref, msg.getDate().getTime());
+    if (result.status === 'ok') {
+      sendKey(thread, req.code, result.key);
+      thread.addLabel(done);
+    } else if (result.status === 'error') {
       reply(thread, result.message + '\n\nIf you think this is a mistake, reply to this email.');
       thread.addLabel(done);
-      continue;
-    }
-    if (result.status === 'ok') {
-      sendKey(thread, req.code);
-      thread.addLabel(done);
-      continue;
-    }
-
-    const ageHours = (Date.now() - msg.getDate().getTime()) / 3600000;
-    if (ageHours > GIVE_UP_HOURS) {
-      reply(thread, 'We could not find a payment of ₹' + price + ' with UPI reference number ' + req.ref + '.\n\n' +
-        'Please check the number in your payment receipt (it is 12 digits, often called UTR or UPI Ref No.) and ' +
-        'send a new request from the app. If you were charged, reply to this email and we will sort it out.');
+    } else if ((Date.now() - msg.getDate().getTime()) / 3600000 > GIVE_UP_HOURS) {
+      reply(thread, 'We could not find a payment of ₹' + PRICE + ' with UPI reference number ' + req.ref + '.\n\n' +
+        'Please check the number in your payment receipt (12 digits, often called UTR or UPI Ref No.) and send a new ' +
+        'request from the app. If you were charged, reply to this email and we will sort it out.');
       thread.addLabel(done);
     }
-    // otherwise: FamApp's email may not have arrived yet; try again on the next run
   }
 }
 
-/**
- * Checks a purchase: {status: 'ok', key} if the payment is found and the reference number is free (or
- * already belongs to this install), {status: 'error', message} if it belongs to another install,
- * {status: 'pending'} if FamApp's email hasn't arrived (yet).
- */
-function check(code, ref) {
+// ---------------------------------------------------------------- checking a purchase
+
+function check(code, ref, requestTime) {
   const props = PropertiesService.getScriptProperties();
-  const domain = (props.getProperty('FAMAPP_DOMAIN') || '').trim();
-  const price = Number(props.getProperty('PRICE') || '99');
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     const usedBy = props.getProperty('ref_' + ref);
-    if (usedBy && usedBy !== code) {
-      return { status: 'error', message: 'This UPI reference number (' + ref + ') was already used to activate another phone.' };
-    }
-    if (usedBy === code || findPayment(ref, domain, price)) {
-      props.setProperty('ref_' + ref, code);
-      return { status: 'ok', key: makeKey(code) };
-    }
-    return { status: 'pending' };
+    if (usedBy === code) return { status: 'ok', key: makeKey(code) };
+    if (usedBy) return { status: 'error', message: 'This UPI reference number (' + ref + ') was already used to activate another phone.' };
+
+    const seenKey = 'seen_' + ref + '_' + code;
+    const since = Number(props.getProperty(seenKey) || 0) || requestTime;
+    props.setProperty(seenKey, String(since));
+
+    const payment = findPayment(code, ref, since);
+    if (!payment) return { status: 'pending' };
+    props.setProperty('msg_' + payment.id, code);
+    props.setProperty('ref_' + ref, code);
+    props.deleteProperty(seenKey);
+    return { status: 'ok', key: makeKey(code) };
   } finally {
     lock.releaseLock();
   }
 }
 
-/** Web app endpoint used by the app: GET ?code=XXXXX-XXXXX&ref=123456789012 */
-function doGet(e) {
-  const code = String((e && e.parameter.code) || '').toUpperCase();
-  const ref = String((e && e.parameter.ref) || '').replace(/\D/g, '');
-  let out;
-  if (!/^[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5}$/.test(code) || !/^\d{12}$/.test(ref)) {
-    out = { status: 'error', message: 'Enter the 12-digit UPI reference number from your payment receipt.' };
-  } else {
-    try { out = check(code, ref); } catch (err) { out = { status: 'pending' }; }
-  }
-  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+/** The FamApp payment email that pays for this request, or null. */
+function findPayment(code, ref, since) {
+  const props = PropertiesService.getScriptProperties();
+  const free = payments().filter(function (p) {
+    const owner = props.getProperty('msg_' + p.id);
+    return !owner || owner === code;
+  });
+  return free.find(function (p) { return p.text.indexOf(ref) >= 0; }) ||
+    free.find(function (p) { return p.text.toUpperCase().indexOf(code) >= 0; }) ||
+    free.filter(function (p) {
+      return !/\b\d{12}\b/.test(p.text) && p.date >= since - TIME_MATCH_MINUTES * 60000 && p.date <= since + 15 * 60000;
+    }).sort(function (a, b) { return a.date - b.date; })[0] || null;
 }
 
-/** Install code (XXXXX-XXXXX) and 12-digit UPI reference number from a request email. */
+/** Genuine FamApp payment emails of at least PRICE from the last 7 days. */
+function payments() {
+  const domain = famDomain();
+  if (!domain) return [];
+  const out = [];
+  GmailApp.search('from:' + domain + ' subject:"' + PAYMENT_SUBJECT + '" newer_than:7d', 0, 50).forEach(function (t) {
+    t.getMessages().forEach(function (m) {
+      if (m.getSubject().indexOf(PAYMENT_SUBJECT) < 0 || !genuine(m, domain)) return;
+      const text = m.getSubject() + '\n' + m.getPlainBody();
+      const amount = Math.max.apply(null, amounts(m.getSubject()).concat(amounts(text), [0]));
+      if (amount >= PRICE) out.push({ id: m.getId(), date: m.getDate().getTime(), text: text, amount: amount });
+    });
+  });
+  return out;
+}
+
+/** FamApp's sending domain, learned once from a genuine payment email already in the inbox. */
+function famDomain() {
+  const props = PropertiesService.getScriptProperties();
+  const known = props.getProperty('FAMAPP_DOMAIN');
+  if (known) return known;
+  const threads = GmailApp.search('subject:"' + PAYMENT_SUBJECT + '"', 0, 10);
+  for (const t of threads) {
+    for (const m of t.getMessages()) {
+      const d = senderDomain(m);
+      if (d && SENDER_PATTERN.test(d) && genuine(m, d)) {
+        props.setProperty('FAMAPP_DOMAIN', d);
+        return d;
+      }
+    }
+  }
+  return null;
+}
+
+function senderDomain(msg) {
+  return ((msg.getFrom().match(/@([\w.-]+)/) || [])[1] || '').toLowerCase();
+}
+
+/** Sent from [domain] and signed by it (DKIM pass), so it can't be a faked email. */
+function genuine(msg, domain) {
+  const from = senderDomain(msg);
+  if (from !== domain && !from.endsWith('.' + domain)) return false;
+  const raw = msg.getRawContent();
+  const headers = raw.slice(0, raw.search(/\r?\n\r?\n/));
+  const d = domain.replace(/\./g, '\\.');
+  return new RegExp('dkim=pass[^;]*header\\.(i|d)=@?([\\w-]+\\.)*' + d + '\\b', 'i').test(headers);
+}
+
+// ---------------------------------------------------------------- helpers
+
+function validCode(code) { return /^[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5}$/.test(code); }
+
+/** Install code and 12-digit UPI reference number from a request email. */
 function parseRequest(text) {
   const code = (text.match(/\b([A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5})\b/) || [])[1] || null;
   const refLine = (text.match(/reference[^\n]*?(\d[\d\s]{10,20}\d)/i) || [])[1];
@@ -114,31 +173,7 @@ function parseRequest(text) {
   return { code: code, ref: ref && /^\d{12}$/.test(ref) ? ref : null };
 }
 
-/** True if a genuine FamApp email mentions [ref] with an amount of at least [price]. */
-function findPayment(ref, domain, price) {
-  const threads = GmailApp.search('from:' + domain + ' "' + ref + '" newer_than:30d', 0, 10);
-  for (const t of threads) {
-    for (const m of t.getMessages()) {
-      const body = m.getSubject() + '\n' + m.getPlainBody();
-      if (body.indexOf(ref) < 0) continue;
-      if (!fromDomain(m, domain)) continue;
-      if (amounts(body).some(function (a) { return a >= price; })) return true;
-    }
-  }
-  return false;
-}
-
-/** The email passed DKIM for [domain], so it really comes from FamApp and not from someone faking the sender. */
-function fromDomain(msg, domain) {
-  const raw = msg.getRawContent();
-  const headers = raw.slice(0, raw.search(/\r?\n\r?\n/));
-  const d = domain.replace(/\./g, '\\.');
-  const fromOk = new RegExp('^From:[^\\n]*@([\\w-]+\\.)*' + d + '\\b', 'im').test(headers);
-  const dkimOk = new RegExp('dkim=pass[^;]*header\\.(i|d)=@?([\\w-]+\\.)*' + d + '\\b', 'i').test(headers);
-  return fromOk && dkimOk;
-}
-
-/** Rupee amounts in a text: ₹99, Rs. 99.00, INR 99. */
+/** Rupee amounts in a text: ₹200.0, Rs. 99.00, INR 99. */
 function amounts(text) {
   const out = [];
   const re = /(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)/gi;
@@ -148,17 +183,17 @@ function amounts(text) {
 }
 
 function makeKey(code) {
-  const body = PropertiesService.getScriptProperties().getProperty('PRIVATE_KEY').replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+  const stored = PropertiesService.getScriptProperties().getProperty('PRIVATE_KEY') || EMBEDDED_PRIVATE_KEY;
+  if (!stored) throw new Error('No private key: paste the ready copy made by make-ready.sh');
+  const body = stored.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
   const pem = '-----BEGIN PRIVATE KEY-----\n' + body.match(/.{1,64}/g).join('\n') + '\n-----END PRIVATE KEY-----\n';
   const sig = Utilities.computeRsaSha256Signature('CB1|' + code, pem);
   return 'CB1.' + Utilities.base64EncodeWebSafe(sig).replace(/=+$/, '');
 }
 
-function sendKey(thread, code) {
-  const key = makeKey(code);
+function sendKey(thread, code, key) {
   const link = ACTIVATE_URL + key;
-  const text = 'Thank you for buying ContextBridge Pro!\n\n' +
-    'Open this link on your phone to activate it:\n' + link + '\n\n' +
+  const text = 'Thank you for buying ContextBridge Pro!\n\nOpen this link on your phone to activate it:\n' + link + '\n\n' +
     'Or copy this key into ContextBridge → Settings → ContextBridge Pro:\n' + key + '\n\n' +
     'The key works on the phone with install code ' + code + ', and keeps working if you reinstall the app there.';
   const html = '<p>Thank you for buying <b>ContextBridge Pro</b>!</p>' +
@@ -169,26 +204,26 @@ function sendKey(thread, code) {
   thread.reply(text, { htmlBody: html, name: 'ContextBridge' });
 }
 
-function reply(thread, text) {
-  thread.reply(text, { name: 'ContextBridge' });
-}
+function reply(thread, text) { thread.reply(text, { name: 'ContextBridge' }); }
 
-/** Run once after setup: creates the 5-minute trigger. */
+// ---------------------------------------------------------------- setup
+
+/** Run once: checks the key, finds FamApp's emails and starts the 5-minute email check. */
 function setup() {
+  Logger.log('1. Signing: ' + (makeKey('ABCDE-FGHJK').length > 300 ? 'works' : 'FAILED'));
+  const domain = famDomain();
+  Logger.log('2. FamApp emails: ' + (domain ? 'found, sent from ' + domain : 'NOT FOUND yet. Receive any payment in FamApp, then run setup again.'));
+  if (domain) {
+    const list = payments();
+    Logger.log('   Payments of ₹' + PRICE + ' or more in the last 7 days: ' + list.length);
+    const sample = GmailApp.search('from:' + domain + ' subject:"' + PAYMENT_SUBJECT + '"', 0, 1)[0];
+    if (sample) {
+      const text = sample.getMessages()[0].getPlainBody();
+      Logger.log('   Latest email contains a 12-digit reference number: ' + (/\b\d{12}\b/.test(text) ? 'yes' : 'no (time matching will be used)'));
+    }
+  }
   ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('processRequests').timeBased().everyMinutes(5).create();
-  Logger.log('Trigger created. processRequests will run every 5 minutes.');
-}
-
-/** Run to check the setup: signs a test key and shows the latest FamApp emails it can see. */
-function checkSetup() {
-  const props = PropertiesService.getScriptProperties();
-  const domain = props.getProperty('FAMAPP_DOMAIN');
-  Logger.log('Test key for ABCDE-FGHJK: ' + makeKey('ABCDE-FGHJK').slice(0, 40) + '... (signing works)');
-  const threads = GmailApp.search('from:' + domain + ' newer_than:30d', 0, 3);
-  Logger.log('FamApp emails found: ' + threads.length);
-  threads.forEach(function (t) {
-    const m = t.getMessages()[0];
-    Logger.log('- ' + m.getSubject() + ' | genuine: ' + fromDomain(m, domain) + ' | amounts: ' + amounts(m.getPlainBody()).join(', '));
-  });
+  Logger.log('3. Email requests: checked every 5 minutes.');
+  Logger.log('Next: Deploy → New deployment → Web app (Execute as: Me, Who has access: Anyone) and send the Web app URL.');
 }
