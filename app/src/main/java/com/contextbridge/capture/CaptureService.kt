@@ -64,6 +64,7 @@ class CaptureService : AccessibilityService() {
         private const val DEBUG_CAPTURE = "com.contextbridge.debug.CAPTURE"
         private const val DEBUG_CANCEL = "com.contextbridge.debug.CANCEL"
         private const val DEBUG_RESUME = "com.contextbridge.debug.RESUME"
+        private const val DEBUG_RESET_PRO = "com.contextbridge.debug.RESET_PRO"
         private const val BRAND = 0xFF6366F1.toInt()
         private const val JUMP_BURST = 5
 
@@ -117,6 +118,13 @@ class CaptureService : AccessibilityService() {
                     startCapture()
                 }
                 DEBUG_RESUME -> startCapture(resume = true)
+                DEBUG_RESET_PRO -> {
+                    // Debug builds only: lock Pro again to test buying it.
+                    SettingsStore(this@CaptureService).run { proUnlocked = false; proKey = "" }
+                    prefs.pendingRef = ""
+                    Pro.init(SettingsStore(this@CaptureService))
+                    Log.i(TAG, "Pro reset for testing")
+                }
                 DEBUG_CANCEL -> cancelCapture()
             }
         }
@@ -128,7 +136,7 @@ class CaptureService : AccessibilityService() {
         Pro.init(SettingsStore(this))
         if (overlayWanted) showOverlay() // the system re-bound us; restore the panel
         if (BuildConfig.DEBUG) {
-            val filter = IntentFilter().apply { listOf(DEBUG_SHOW, DEBUG_PROBE, DEBUG_CAPTURE, DEBUG_CANCEL, DEBUG_RESUME).forEach(::addAction) }
+            val filter = IntentFilter().apply { listOf(DEBUG_SHOW, DEBUG_PROBE, DEBUG_CAPTURE, DEBUG_CANCEL, DEBUG_RESUME, DEBUG_RESET_PRO).forEach(::addAction) }
             ContextCompat.registerReceiver(this, debugReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
         }
         CaptureState.update { it.copy(serviceConnected = true, message = "Service connected") }
